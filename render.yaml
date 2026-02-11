@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: messsager
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /api/whatsapp/status
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 3000
+    disk:
+      name: whatsapp-auth
+      mountPath: /app/auth_info_baileys
+      sizeGB: 1
