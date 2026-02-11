@@ -5,6 +5,7 @@ import makeWASocket, {
   fetchLatestBaileysVersion,
   type WASocket,
   type BaileysEventMap,
+  type Contact,
 } from "baileys";
 import { Boom } from "@hapi/boom";
 import P from "pino";
@@ -25,10 +26,26 @@ export interface SendMessageResult {
   error?: string;
 }
 
+export interface StoredContact {
+  id: string;
+  name: string;
+  phone: string;
+  notify?: string;
+  imgUrl?: string;
+}
+
+export interface MessageStats {
+  totalSent: number;
+  totalFailed: number;
+  lastSentAt?: string;
+}
+
 class WhatsAppClient {
   private sock: WASocket | null = null;
   private connectionStatus: ConnectionStatus = { status: "disconnected" };
   private eventListeners: ((status: ConnectionStatus) => void)[] = [];
+  private contacts: Map<string, StoredContact> = new Map();
+  private messageStats: MessageStats = { totalSent: 0, totalFailed: 0 };
 
   async connect(): Promise<void> {
     if (this.sock) {
@@ -95,7 +112,72 @@ class WhatsAppClient {
       }
     });
 
+    // Listen for contacts updates
+    this.sock.ev.on("contacts.upsert", (contacts) => {
+      for (const contact of contacts) {
+        this.storeContact(contact);
+      }
+    });
+
+    this.sock.ev.on("contacts.update", (updates) => {
+      for (const update of updates) {
+        if (update.id) {
+          const existing = this.contacts.get(update.id);
+          if (existing) {
+            this.contacts.set(update.id, {
+              ...existing,
+              ...this.formatContact(update as Contact),
+            });
+          }
+        }
+      }
+    });
+
     this.sock.ev.on("creds.update", saveCreds);
+  }
+
+  private storeContact(contact: Contact): void {
+    const stored = this.formatContact(contact);
+    if (stored.phone) {
+      this.contacts.set(contact.id, stored);
+    }
+  }
+
+  private formatContact(contact: Contact): StoredContact {
+    const phone = contact.id?.replace("@s.whatsapp.net", "") || "";
+    return {
+      id: contact.id || "",
+      name: contact.name || contact.notify || phone,
+      phone,
+      notify: contact.notify,
+      imgUrl: contact.imgUrl ?? undefined,
+    };
+  }
+
+  getContacts(): StoredContact[] {
+    return Array.from(this.contacts.values()).filter(
+      (c) => c.phone && !c.id.includes("@g.us"),
+    );
+  }
+
+  getStats(): MessageStats {
+    return this.messageStats;
+  }
+
+  async addContact(phone: string, name: string): Promise<StoredContact> {
+    const cleaned = phone.replace(/\D/g, "");
+    const id = `${cleaned}@s.whatsapp.net`;
+    const contact: StoredContact = {
+      id,
+      name: name || phone,
+      phone: cleaned,
+    };
+    this.contacts.set(id, contact);
+    return contact;
+  }
+
+  removeContact(id: string): boolean {
+    return this.contacts.delete(id);
   }
 
   async disconnect(): Promise<void> {
@@ -138,6 +220,7 @@ class WhatsAppClient {
     message: string,
   ): Promise<SendMessageResult> {
     if (!this.sock || !this.isConnected()) {
+      this.messageStats.totalFailed++;
       return {
         success: false,
         jid: phone,
@@ -149,12 +232,16 @@ class WhatsAppClient {
       const jid = this.formatPhoneNumber(phone);
       const result = await this.sock.sendMessage(jid, { text: message });
 
+      this.messageStats.totalSent++;
+      this.messageStats.lastSentAt = new Date().toISOString();
+
       return {
         success: true,
         jid,
         messageId: result?.key?.id ?? undefined,
       };
     } catch (error) {
+      this.messageStats.totalFailed++;
       return {
         success: false,
         jid: phone,
