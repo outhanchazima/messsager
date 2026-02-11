@@ -214,9 +214,9 @@ export function MessageFormatter({
   return (
     <div className="space-y-2">
       {/* Formatting Toolbar */}
-      <div className="flex items-center gap-0.5 flex-wrap">
+      <div className="flex items-center gap-1 flex-wrap">
         {/* Text format buttons */}
-        <div className="flex items-center border rounded-lg p-0.5 bg-muted/50">
+        <div className="flex items-center border border-border/50 rounded-xl p-0.5 bg-muted/30">
           {formatActions.map(({ icon: Icon, label, before, after }) => (
             <button
               key={label}
@@ -274,7 +274,7 @@ export function MessageFormatter({
         <div className="h-6 w-px bg-border mx-1" />
 
         {/* Media buttons */}
-        <div className="flex items-center border rounded-lg p-0.5 bg-muted/50">
+        <div className="flex items-center border border-border/50 rounded-xl p-0.5 bg-muted/30">
           <button
             type="button"
             onClick={() => imageInputRef.current?.click()}
@@ -386,12 +386,12 @@ export function MessageFormatter({
       </div>
 
       {/* Formatting hints */}
-      <div className="flex items-center gap-3 text-[11px] text-muted-foreground/60">
+      <div className="flex items-center gap-3 text-[11px] text-muted-foreground/50">
         <span><strong>*bold*</strong></span>
         <span><em>_italic_</em></span>
         <span><del>~strike~</del></span>
-        <span><code className="text-[10px] bg-muted px-0.5 rounded">`code`</code></span>
-        <span className="ml-auto">⌘B / ⌘I / ⌘⇧S / ⌘E</span>
+        <span><code className="text-[10px] bg-muted px-1 py-0.5 rounded">`code`</code></span>
+        <span className="ml-auto hidden sm:inline text-[10px]">⌘B / ⌘I / ⌘⇧S / ⌘E</span>
       </div>
 
       {/* Attachments Preview */}

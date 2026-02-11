@@ -126,14 +126,12 @@ export function Contacts({ isConnected }: ContactsProps) {
         });
       } else {
         toast({
-          variant: "destructive",
           title: "Error",
           description: data.error || "Failed to add contact",
         });
       }
     } catch {
        toast({
-          variant: "destructive",
           title: "Error",
           description: "Failed to connect to server",
         });
@@ -163,7 +161,6 @@ export function Contacts({ isConnected }: ContactsProps) {
       }
     } catch {
        toast({
-          variant: "destructive",
           title: "Error",
           description: "Failed to delete contact",
         });
@@ -219,7 +216,6 @@ export function Contacts({ isConnected }: ContactsProps) {
       }
     } catch {
         toast({
-          variant: "destructive",
           title: "Error",
           description: "Failed to send bulk messages",
         });
@@ -232,34 +228,34 @@ export function Contacts({ isConnected }: ContactsProps) {
   const selectedContacts = contacts.filter((c) => selectedIds.has(c.id));
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-500">
+    <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 animate-fade-up">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight bg-gradient-to-r from-primary to-primary/60 bg-clip-text text-transparent">
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
             Contacts
           </h1>
-          <p className="text-muted-foreground mt-1">
+          <p className="text-sm text-muted-foreground mt-0.5">
             Manage your audience and send bulk campaigns
           </p>
         </div>
-        <Button onClick={() => setShowAddModal(true)} className="gap-2 shadow-lg shadow-primary/20">
+        <Button onClick={() => setShowAddModal(true)} className="gap-2 shadow-md shadow-primary/20">
           <UserPlus className="h-4 w-4" />
           Add Contact
         </Button>
       </div>
 
       {/* Search and Actions Bar */}
-      <Card className="border-border/50 bg-card/50 backdrop-blur-sm shadow-sm">
+      <Card className="border-border/50 shadow-sm animate-fade-up stagger-1">
         <CardContent className="pt-6">
           <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
             <div className="relative flex-1 w-full sm:max-w-sm">
               <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
               <Input
-                placeholder="Search contacts by name or phone..."
+                placeholder="Search by name or phone..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="pl-9 bg-background/50"
+                className="pl-9"
               />
             </div>
             <div className="flex gap-2 flex-wrap w-full sm:w-auto">
@@ -279,10 +275,10 @@ export function Contacts({ isConnected }: ContactsProps) {
                   size="sm"
                   onClick={() => setShowMessageModal(true)}
                   disabled={!isConnected}
-                  className="gap-2 animate-in zoom-in-50 flex-1 sm:flex-none"
+                  className="gap-2 animate-scale-in flex-1 sm:flex-none shadow-md shadow-primary/20"
                 >
                   <MessageSquare className="h-4 w-4" />
-                  Message Selected ({selectedIds.size})
+                  Message ({selectedIds.size})
                 </Button>
               )}
             </div>
@@ -291,48 +287,57 @@ export function Contacts({ isConnected }: ContactsProps) {
       </Card>
 
       {/* Contacts List */}
-      <Card className="border-border/50 shadow-sm">
+      <Card className="border-border/50 shadow-sm animate-fade-up stagger-2">
         <CardHeader>
           <div className="flex items-center justify-between">
             <div>
-              <CardTitle className="flex items-center gap-2">
-                <Users className="h-5 w-5 text-primary" />
+              <CardTitle className="flex items-center gap-2 text-lg">
+                <div className="h-8 w-8 rounded-lg bg-primary/10 flex items-center justify-center">
+                  <Users className="h-4 w-4 text-primary" />
+                </div>
                 All Contacts ({contacts.length})
               </CardTitle>
-              <CardDescription>
+              <CardDescription className="mt-1">
                 {selectedIds.size > 0
-                  ? `${selectedIds.size} contact${selectedIds.size > 1 ? "s" : ""} selected for messaging`
-                  : "Select contacts from the list below to start a bulk message"}
+                  ? `${selectedIds.size} contact${selectedIds.size > 1 ? "s" : ""} selected`
+                  : "Select contacts to start a bulk message"}
               </CardDescription>
             </div>
           </div>
         </CardHeader>
         <CardContent>
           {loading ? (
-            <div className="flex flex-col items-center justify-center py-12 text-muted-foreground gap-4">
-              <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
-              <p>Loading contacts...</p>
+            <div className="flex flex-col items-center justify-center py-16 text-muted-foreground gap-4">
+              <div className="h-10 w-10 animate-spin rounded-full border-4 border-primary/30 border-t-primary" />
+              <p className="text-sm">Loading contacts...</p>
             </div>
           ) : filteredContacts.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-12 text-muted-foreground gap-4 border-2 border-dashed rounded-lg bg-muted/30">
-              <Users className="h-12 w-12 opacity-20" />
-              <p>
-                {contacts.length === 0
-                  ? "No contacts yet. Add your first contact to get started!"
-                  : "No contacts found matching your search."}
-              </p>
+            <div className="flex flex-col items-center justify-center py-16 text-muted-foreground gap-4 border-2 border-dashed rounded-xl bg-muted/20">
+              <div className="h-16 w-16 rounded-full bg-muted/50 flex items-center justify-center">
+                <Users className="h-8 w-8 opacity-30" />
+              </div>
+              <div className="text-center">
+                <p className="font-medium">
+                  {contacts.length === 0 ? "No contacts yet" : "No matches found"}
+                </p>
+                <p className="text-sm mt-1">
+                  {contacts.length === 0
+                    ? "Add your first contact to get started!"
+                    : "Try a different search term."}
+                </p>
+              </div>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
               {filteredContacts.map((contact) => (
                 <div
                   key={contact.id}
                   onClick={() => toggleSelect(contact.id)}
                   className={cn(
-                    "group flex items-center gap-3 p-3 rounded-lg border transition-all cursor-pointer relative overflow-hidden",
+                    "group flex items-center gap-3 p-3.5 rounded-xl border transition-all duration-200 cursor-pointer relative overflow-hidden",
                     selectedIds.has(contact.id)
-                      ? "bg-primary/5 border-primary shadow-[0_0_0_1px] shadow-primary"
-                      : "hover:bg-muted/50 hover:border-primary/50"
+                      ? "bg-primary/5 border-primary/40 shadow-sm shadow-primary/10 ring-1 ring-primary/20"
+                      : "hover:bg-accent/50 hover:border-border"
                   )}
                 >
                   <div className="absolute top-3 right-3 opacity-0 group-hover:opacity-100 transition-opacity">
@@ -349,27 +354,27 @@ export function Contacts({ isConnected }: ContactsProps) {
                     </Button>
                   </div>
 
-                  <div className="flex items-center justify-center">
+                  <div className="flex items-center justify-center shrink-0">
                     <Checkbox
                       checked={selectedIds.has(contact.id)}
-                      onCheckedChange={() => toggleSelect(contact.id)}
+                      onChange={() => toggleSelect(contact.id)}
                       onClick={(e) => e.stopPropagation()}
                       className="rounded-full data-[state=checked]:bg-primary data-[state=checked]:border-primary"
                     />
                   </div>
                   
                   <div className={cn(
-                    "w-10 h-10 rounded-full flex items-center justify-center font-bold text-lg transition-colors",
+                    "w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm transition-all duration-200 shrink-0",
                     selectedIds.has(contact.id)
-                      ? "bg-primary text-primary-foreground" 
-                      : "bg-muted text-muted-foreground"
+                      ? "bg-primary text-primary-foreground shadow-sm" 
+                      : "bg-linear-to-br from-muted to-accent text-muted-foreground"
                   )}>
                     {contact.name.charAt(0).toUpperCase()}
                   </div>
                   
                   <div className="flex-1 min-w-0 pr-8">
                     <p className="font-medium truncate text-sm">{contact.name}</p>
-                    <p className="text-xs text-muted-foreground font-mono truncate">+{contact.phone}</p>
+                    <p className="text-xs text-muted-foreground font-mono truncate mt-0.5">+{contact.phone}</p>
                   </div>
                 </div>
               ))}
@@ -380,10 +385,15 @@ export function Contacts({ isConnected }: ContactsProps) {
 
       {/* Add Contact Modal */}
       {showAddModal && (
-        <div className="fixed inset-0 bg-background/80 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-in fade-in duration-200">
-          <Card className="w-full max-w-md shadow-2xl animate-in zoom-in-95 duration-200">
+        <div className="fixed inset-0 bg-black/40 dark:bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-fade-up" style={{ animationDuration: '200ms' }}>
+          <Card className="w-full max-w-md shadow-2xl animate-scale-in border-border/50">
             <CardHeader>
-              <CardTitle>Add New Contact</CardTitle>
+              <CardTitle className="flex items-center gap-2">
+                <div className="h-8 w-8 rounded-lg bg-primary/10 flex items-center justify-center">
+                  <UserPlus className="h-4 w-4 text-primary" />
+                </div>
+                Add New Contact
+              </CardTitle>
               <CardDescription>Enter the details for your new contact.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -397,7 +407,7 @@ export function Contacts({ isConnected }: ContactsProps) {
                     onChange={(e) => setNewContact((p) => ({ ...p, phone: e.target.value }))}
                     className="pl-9"
                   />
-                  <span className="absolute left-3 top-2.5 text-muted-foreground text-sm">+</span>
+                  <span className="absolute left-3 top-2.5 text-muted-foreground text-sm font-mono">+</span>
                 </div>
                 <p className="text-xs text-muted-foreground">Include country code without special characters.</p>
               </div>
@@ -410,11 +420,11 @@ export function Contacts({ isConnected }: ContactsProps) {
                   onChange={(e) => setNewContact((p) => ({ ...p, name: e.target.value }))}
                 />
               </div>
-              <div className="flex gap-2 justify-end pt-4">
+              <div className="flex gap-2 justify-end pt-4 border-t">
                 <Button variant="outline" onClick={() => setShowAddModal(false)}>
                   Cancel
                 </Button>
-                <Button onClick={handleAddContact} disabled={!newContact.phone.trim()}>
+                <Button onClick={handleAddContact} disabled={!newContact.phone.trim()} className="shadow-md shadow-primary/20">
                   Add Contact
                 </Button>
               </div>
@@ -425,11 +435,13 @@ export function Contacts({ isConnected }: ContactsProps) {
 
       {/* Send Message Modal */}
       {showMessageModal && (
-        <div className="fixed inset-0 bg-background/80 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-in fade-in duration-200">
-          <Card className="w-full max-w-lg shadow-2xl animate-in zoom-in-95 duration-200 flex flex-col max-h-[90vh]">
+        <div className="fixed inset-0 bg-black/40 dark:bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-fade-up" style={{ animationDuration: '200ms' }}>
+          <Card className="w-full max-w-lg shadow-2xl animate-scale-in flex flex-col max-h-[90vh] border-border/50">
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
-                <MessageSquare className="h-5 w-5 text-primary" />
+                <div className="h-8 w-8 rounded-lg bg-primary/10 flex items-center justify-center">
+                  <MessageSquare className="h-4 w-4 text-primary" />
+                </div>
                 Draft Bulk Message
               </CardTitle>
               <CardDescription>
@@ -439,13 +451,16 @@ export function Contacts({ isConnected }: ContactsProps) {
             <CardContent className="space-y-4 overflow-y-auto flex-1">
               {/* Selected Recipients Preview */}
               <div className="space-y-2">
-                <Label>Recipients</Label>
-                <div className="flex flex-wrap gap-2 max-h-32 overflow-y-auto p-3 bg-muted/50 rounded-lg border">
+                <Label className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Recipients</Label>
+                <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto p-3 bg-muted/30 rounded-xl border">
                   {selectedContacts.map((c) => (
                     <span
                       key={c.id}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-background border shadow-sm rounded-full text-xs font-medium"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-card border shadow-sm rounded-full text-xs font-medium transition-colors hover:bg-accent"
                     >
+                      <span className="h-4 w-4 rounded-full bg-primary/10 text-primary flex items-center justify-center text-[9px] font-bold">
+                        {c.name.charAt(0)}
+                      </span>
                       {c.name}
                       <button
                         onClick={() => toggleSelect(c.id)}
@@ -460,7 +475,7 @@ export function Contacts({ isConnected }: ContactsProps) {
 
               {/* Message Input */}
               <div className="space-y-2">
-                <Label>Message Content</Label>
+                <Label className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Message Content</Label>
                 <MessageFormatter
                   value={message}
                   onChange={setMessage}
@@ -478,44 +493,45 @@ export function Contacts({ isConnected }: ContactsProps) {
                       </span>
                     )}
                   </span>
-                  <span>{message.length} characters</span>
+                  <span>{message.length} chars</span>
                 </p>
               </div>
 
               {/* Send Result */}
               {sendResult && (
-                <div className="p-4 rounded-lg bg-muted/50 border animate-in slide-in-from-top-2">
-                  <div className="flex items-center justify-between mb-2">
+                <div className="p-4 rounded-xl bg-muted/30 border animate-fade-up">
+                  <div className="flex items-center justify-between mb-3">
                     <h4 className="font-semibold text-sm">Campaign Results</h4>
-                    <span className="text-xs px-2 py-0.5 rounded-full bg-background border">
-                      {Math.round((sendResult.sent / sendResult.total) * 100)}% Success Rate
+                    <span className="text-xs px-2.5 py-1 rounded-full bg-card border font-medium">
+                      {Math.round((sendResult.sent / sendResult.total) * 100)}% Success
                     </span>
                   </div>
                   <div className="grid grid-cols-3 gap-2 text-center mb-4">
-                    <div className="bg-background rounded p-2 border">
+                    <div className="bg-card rounded-xl p-2.5 border">
                       <div className="text-xl font-bold">{sendResult.total}</div>
-                      <div className="text-xs text-muted-foreground">Total</div>
+                      <div className="text-[10px] text-muted-foreground uppercase tracking-wider font-medium">Total</div>
                     </div>
-                    <div className="bg-background rounded p-2 border border-green-200 text-green-700">
-                      <div className="text-xl font-bold">{sendResult.sent}</div>
-                      <div className="text-xs opacity-80">Sent</div>
+                    <div className="bg-emerald-50 dark:bg-emerald-900/20 rounded-xl p-2.5 border border-emerald-200 dark:border-emerald-800/50">
+                      <div className="text-xl font-bold text-emerald-600 dark:text-emerald-400">{sendResult.sent}</div>
+                      <div className="text-[10px] text-emerald-600/70 dark:text-emerald-400/70 uppercase tracking-wider font-medium">Sent</div>
                     </div>
-                    <div className="bg-background rounded p-2 border border-red-200 text-red-700">
-                      <div className="text-xl font-bold">{sendResult.failed}</div>
-                      <div className="text-xs opacity-80">Failed</div>
+                    <div className="bg-red-50 dark:bg-red-900/20 rounded-xl p-2.5 border border-red-200 dark:border-red-800/50">
+                      <div className="text-xl font-bold text-red-600 dark:text-red-400">{sendResult.failed}</div>
+                      <div className="text-[10px] text-red-600/70 dark:text-red-400/70 uppercase tracking-wider font-medium">Failed</div>
                     </div>
                   </div>
                   
-                  <div className="max-h-32 overflow-y-auto text-xs space-y-1 bg-background p-2 rounded border">
+                  <div className="max-h-32 overflow-y-auto text-xs space-y-1 bg-card p-2 rounded-lg border">
                     {sendResult.results.map((r, i) => (
                       <div
                         key={i}
-                        className={`flex items-center justify-between py-1 border-b last:border-0 ${
-                          r.success ? "text-green-600" : "text-red-600"
-                        }`}
+                        className={cn(
+                          "flex items-center justify-between py-1.5 px-2 rounded",
+                          r.success ? "text-emerald-700 dark:text-emerald-300" : "text-red-700 dark:text-red-300"
+                        )}
                       >
                         <span className="font-mono">{r.jid.replace("@s.whatsapp.net", "")}</span>
-                        <span>{r.success ? "Sent ✓" : "Failed ✗"}</span>
+                        <span className="font-medium">{r.success ? "Sent ✓" : "Failed ✗"}</span>
                       </div>
                     ))}
                   </div>
@@ -523,7 +539,7 @@ export function Contacts({ isConnected }: ContactsProps) {
               )}
             </CardContent>
             
-            <div className="p-6 pt-0 flex gap-2 justify-end">
+            <div className="p-6 flex gap-2 justify-end border-t mt-2 pt-4">
               <Button
                 variant="outline"
                 onClick={() => {
@@ -541,7 +557,7 @@ export function Contacts({ isConnected }: ContactsProps) {
                 <Button
                   onClick={handleSendBulk}
                   disabled={sending || (!message.trim() && attachments.length === 0) || selectedIds.size === 0}
-                  className="w-32"
+                  className="min-w-30 shadow-md shadow-primary/20"
                 >
                   {sending ? (
                     <>

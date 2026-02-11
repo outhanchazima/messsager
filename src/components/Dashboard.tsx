@@ -11,7 +11,9 @@ import {
   BarChart,
   Wifi,
   WifiOff,
-  QrCode
+  QrCode,
+  TrendingUp,
+  Zap,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -55,11 +57,11 @@ export function Dashboard({ status, onConnect, onDisconnect, onNavigate }: Dashb
     return () => clearInterval(interval);
   }, []);
 
-  const statusColors = {
-    disconnected: "bg-gray-400 text-gray-500",
-    connecting: "bg-yellow-400 text-yellow-500 animate-pulse",
-    connected: "bg-emerald-500 text-emerald-500",
-    qr: "bg-blue-500 text-blue-500 animate-pulse",
+  const statusConfig = {
+    disconnected: { bg: "bg-gray-100 dark:bg-gray-800/50", dot: "bg-gray-400", text: "text-gray-600 dark:text-gray-400", label: "Offline" },
+    connecting: { bg: "bg-amber-50 dark:bg-amber-900/20", dot: "bg-amber-400 animate-pulse", text: "text-amber-600 dark:text-amber-400", label: "Connecting..." },
+    connected: { bg: "bg-emerald-50 dark:bg-emerald-900/20", dot: "bg-emerald-500", text: "text-emerald-600 dark:text-emerald-400", label: "Online" },
+    qr: { bg: "bg-blue-50 dark:bg-blue-900/20", dot: "bg-blue-500 animate-pulse", text: "text-blue-600 dark:text-blue-400", label: "Scan QR" },
   };
 
   const StatusIcon = {
@@ -69,34 +71,43 @@ export function Dashboard({ status, onConnect, onDisconnect, onNavigate }: Dashb
     qr: QrCode,
   }[status.status] || WifiOff;
 
-  const statusLabels = {
-    disconnected: "Disconnected",
-    connecting: "Connecting...",
-    connected: "Online",
-    qr: "Scan QR",
-  };
+  const currentStatusConfig = statusConfig[status.status];
 
   const successRate = stats && (stats.totalSent + stats.totalFailed) > 0
     ? Math.round((stats.totalSent / (stats.totalSent + stats.totalFailed)) * 100)
     : 0;
 
+  const statCards = [
+    { label: "Contacts", value: stats?.totalContacts ?? 0, icon: Users, color: "text-primary", bgColor: "bg-primary/10", delay: "stagger-1" },
+    { label: "Delivered", value: stats?.totalSent ?? 0, icon: Send, color: "text-emerald-600 dark:text-emerald-400", bgColor: "bg-emerald-500/10", delay: "stagger-2" },
+    { label: "Failed", value: stats?.totalFailed ?? 0, icon: AlertCircle, color: "text-red-500 dark:text-red-400", bgColor: "bg-red-500/10", delay: "stagger-3" },
+    { label: "Success Rate", value: `${successRate}%`, icon: TrendingUp, color: "text-blue-600 dark:text-blue-400", bgColor: "bg-blue-500/10", delay: "stagger-4" },
+  ];
+
   return (
-    <div className="flex flex-col gap-6 h-full animate-in fade-in duration-500">
+    <div className="flex flex-col gap-6 h-full">
       {/* Header Row */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 shrink-0">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 shrink-0 animate-fade-up">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">Dashboard</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
+            Dashboard
+          </h1>
           <p className="text-sm text-muted-foreground mt-0.5">
-            WhatsApp messaging overview
+            WhatsApp messaging overview & quick actions
           </p>
         </div>
         <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2 bg-card px-3 py-1.5 rounded-full border text-sm">
-            <span className={cn("relative flex h-2.5 w-2.5")}>
-              <span className={cn("animate-ping absolute inline-flex h-full w-full rounded-full opacity-75", statusColors[status.status].split(' ')[0])} />
-              <span className={cn("relative inline-flex rounded-full h-2.5 w-2.5", statusColors[status.status].split(' ')[0])} />
+          <div className={cn(
+            "flex items-center gap-2.5 px-3.5 py-2 rounded-full border text-sm transition-colors",
+            currentStatusConfig.bg
+          )}>
+            <span className="relative flex h-2.5 w-2.5">
+              <span className={cn("animate-ping absolute inline-flex h-full w-full rounded-full opacity-75", currentStatusConfig.dot)} />
+              <span className={cn("relative inline-flex rounded-full h-2.5 w-2.5", currentStatusConfig.dot)} />
             </span>
-            <span className="font-medium text-xs">{statusLabels[status.status]}</span>
+            <span className={cn("font-medium text-xs", currentStatusConfig.text)}>
+              {currentStatusConfig.label}
+            </span>
           </div>
           {status.status === "connected" && (
             <Button variant="ghost" size="sm" onClick={onDisconnect} className="text-xs text-muted-foreground hover:text-destructive h-8">
@@ -111,46 +122,72 @@ export function Dashboard({ status, onConnect, onDisconnect, onNavigate }: Dashb
         {/* Connection Card - Only show when attention needed */}
         {(status.status !== "connected") && (
           <Card className={cn(
-            "border-l-4 overflow-hidden",
-            status.status === "qr" ? "border-l-blue-500 bg-blue-50/50 dark:bg-blue-950/20" :
-            status.status === "disconnected" ? "border-l-gray-400" : "border-l-yellow-400 bg-yellow-50/50 dark:bg-yellow-950/20"
+            "overflow-hidden border-0 shadow-lg animate-fade-up",
+            status.status === "qr" ? "bg-linear-to-br from-blue-50 to-indigo-50 dark:from-blue-950/40 dark:to-indigo-950/40" :
+            status.status === "disconnected" ? "bg-linear-to-br from-gray-50 to-slate-50 dark:from-gray-900/40 dark:to-slate-900/40" :
+            "bg-linear-to-br from-amber-50 to-orange-50 dark:from-amber-950/40 dark:to-orange-950/40"
           )}>
-            <CardContent className="py-5">
+            <CardContent className="py-6">
               {status.status === "qr" && status.qr ? (
-                <div className="flex flex-col md:flex-row items-center gap-6">
-                  <div className="p-1.5 bg-white rounded-xl shadow-sm border shrink-0">
-                    <img src={status.qr} alt="WhatsApp QR Code" className="w-44 h-44 mix-blend-multiply" />
-                  </div>
-                  <div className="space-y-3 flex-1">
-                    <div className="flex items-center gap-2">
-                      <QrCode className="h-5 w-5 text-blue-500" />
-                      <h3 className="font-semibold">Scan to Connect</h3>
+                <div className="flex flex-col md:flex-row items-center gap-8">
+                  <div className="relative group">
+                    <div className="absolute -inset-2 bg-linear-to-r from-blue-500 to-indigo-500 rounded-2xl opacity-20 blur-lg group-hover:opacity-30 transition-opacity" />
+                    <div className="relative p-2 bg-white rounded-2xl shadow-xl border">
+                      <img src={status.qr} alt="WhatsApp QR Code" className="w-48 h-48 mix-blend-multiply" />
                     </div>
-                    <ol className="list-decimal list-inside space-y-1.5 text-muted-foreground text-sm">
-                      <li>Open WhatsApp on your phone</li>
-                      <li>Tap <strong>Linked Devices</strong></li>
-                      <li>Tap <strong>Link a Device</strong></li>
-                      <li>Point your phone at this code</li>
+                  </div>
+                  <div className="space-y-4 flex-1">
+                    <div className="flex items-center gap-2.5">
+                      <div className="h-10 w-10 rounded-xl bg-blue-500/10 flex items-center justify-center">
+                        <QrCode className="h-5 w-5 text-blue-600 dark:text-blue-400" />
+                      </div>
+                      <div>
+                        <h3 className="font-semibold text-lg">Scan to Connect</h3>
+                        <p className="text-xs text-muted-foreground">Link your WhatsApp account</p>
+                      </div>
+                    </div>
+                    <ol className="list-none space-y-2.5 text-sm">
+                      {["Open WhatsApp on your phone", "Tap Linked Devices", "Tap Link a Device", "Point your phone at this code"].map((step, i) => (
+                        <li key={i} className="flex items-center gap-3 text-muted-foreground">
+                          <span className="flex items-center justify-center h-6 w-6 rounded-full bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 text-xs font-bold shrink-0">
+                            {i + 1}
+                          </span>
+                          <span>{step}</span>
+                        </li>
+                      ))}
                     </ol>
                   </div>
                 </div>
               ) : (
                 <div className="flex items-center justify-between gap-4">
-                  <div className="flex items-center gap-3">
-                    <StatusIcon className="h-5 w-5 text-muted-foreground" />
-                    <p className="text-sm text-muted-foreground">
-                      {status.status === "disconnected"
-                        ? "Not connected to WhatsApp Web."
-                        : "Establishing connection..."}
-                    </p>
+                  <div className="flex items-center gap-4">
+                    <div className={cn(
+                      "h-12 w-12 rounded-xl flex items-center justify-center",
+                      status.status === "disconnected" ? "bg-gray-200 dark:bg-gray-700" : "bg-amber-100 dark:bg-amber-900/40"
+                    )}>
+                      <StatusIcon className={cn(
+                        "h-6 w-6",
+                        status.status === "disconnected" ? "text-gray-500" : "text-amber-600 dark:text-amber-400"
+                      )} />
+                    </div>
+                    <div>
+                      <p className="font-medium text-sm">
+                        {status.status === "disconnected" ? "Not connected to WhatsApp" : "Establishing connection..."}
+                      </p>
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        {status.status === "disconnected" ? "Connect to start sending messages" : "Please wait..."}
+                      </p>
+                    </div>
                   </div>
                   {status.status === "disconnected" && (
-                    <Button onClick={onConnect} size="sm">
+                    <Button onClick={onConnect} className="shadow-md">
+                      <Zap className="h-4 w-4 mr-2" />
                       Connect
                     </Button>
                   )}
                   {status.status === "connecting" && (
-                    <Button disabled variant="secondary" size="sm">
+                    <Button disabled variant="secondary">
+                      <div className="h-4 w-4 mr-2 animate-spin rounded-full border-2 border-current border-t-transparent" />
                       Connecting...
                     </Button>
                   )}
@@ -162,108 +199,62 @@ export function Dashboard({ status, onConnect, onDisconnect, onNavigate }: Dashb
 
         {/* Stats Grid */}
         <div className="grid gap-4 grid-cols-2 lg:grid-cols-4">
-          <Card className="bg-card">
-            <CardContent className="p-4 flex items-center gap-3">
-              <div className="h-10 w-10 rounded-lg bg-muted flex items-center justify-center shrink-0">
-                <Users className="h-5 w-5 text-muted-foreground" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-2xl font-bold leading-none">{stats?.totalContacts ?? 0}</p>
-                <p className="text-xs text-muted-foreground mt-1">Contacts</p>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="bg-card">
-            <CardContent className="p-4 flex items-center gap-3">
-              <div className="h-10 w-10 rounded-lg bg-emerald-500/10 flex items-center justify-center shrink-0">
-                <Send className="h-5 w-5 text-emerald-600" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-2xl font-bold leading-none text-emerald-600">{stats?.totalSent ?? 0}</p>
-                <p className="text-xs text-muted-foreground mt-1">Sent</p>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="bg-card">
-            <CardContent className="p-4 flex items-center gap-3">
-              <div className="h-10 w-10 rounded-lg bg-red-500/10 flex items-center justify-center shrink-0">
-                <AlertCircle className="h-5 w-5 text-red-500" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-2xl font-bold leading-none text-red-600">{stats?.totalFailed ?? 0}</p>
-                <p className="text-xs text-muted-foreground mt-1">Failed</p>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="bg-card">
-            <CardContent className="p-4 flex items-center gap-3">
-              <div className="h-10 w-10 rounded-lg bg-blue-500/10 flex items-center justify-center shrink-0">
-                <BarChart className="h-5 w-5 text-blue-500" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-2xl font-bold leading-none">{successRate}%</p>
-                <p className="text-xs text-muted-foreground mt-1">Success Rate</p>
-              </div>
-            </CardContent>
-          </Card>
+          {statCards.map((stat) => (
+            <Card key={stat.label} className={cn("hover-lift border-border/50 animate-fade-up", stat.delay)}>
+              <CardContent className="p-4 sm:p-5">
+                <div className="flex items-center justify-between mb-3">
+                  <div className={cn("h-10 w-10 rounded-xl flex items-center justify-center", stat.bgColor)}>
+                    <stat.icon className={cn("h-5 w-5", stat.color)} />
+                  </div>
+                </div>
+                <div>
+                  <p className={cn("text-2xl sm:text-3xl font-bold tracking-tight animate-count-up", stat.color === "text-primary" ? "" : stat.color)}>
+                    {stat.value}
+                  </p>
+                  <p className="text-xs text-muted-foreground mt-1 font-medium uppercase tracking-wider">
+                    {stat.label}
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
         </div>
 
         {/* Quick Actions */}
-        <div>
-          <h2 className="text-sm font-semibold text-muted-foreground mb-3 uppercase tracking-wider">Quick Actions</h2>
+        <div className="animate-fade-up stagger-5">
+          <h2 className="text-xs font-semibold text-muted-foreground mb-3 uppercase tracking-widest">Quick Actions</h2>
           <div className="grid gap-3 grid-cols-1 sm:grid-cols-3">
-            <button
-              onClick={() => onNavigate("contacts")}
-              className="group flex items-center gap-4 p-4 rounded-xl border bg-card hover:bg-muted/50 transition-colors text-left"
-            >
-              <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center shrink-0 group-hover:bg-primary/20 transition-colors">
-                <Users className="h-5 w-5 text-primary" />
-              </div>
-              <div className="min-w-0">
-                <p className="font-medium text-sm">Manage Contacts</p>
-                <p className="text-xs text-muted-foreground">Add or import contacts</p>
-              </div>
-              <ArrowRight className="h-4 w-4 text-muted-foreground/0 group-hover:text-muted-foreground ml-auto shrink-0 transition-colors" />
-            </button>
-
-            <button
-              onClick={() => onNavigate("messages")}
-              className="group flex items-center gap-4 p-4 rounded-xl border bg-card hover:bg-muted/50 transition-colors text-left"
-            >
-              <div className="h-10 w-10 rounded-lg bg-emerald-500/10 flex items-center justify-center shrink-0 group-hover:bg-emerald-500/20 transition-colors">
-                <Send className="h-5 w-5 text-emerald-600" />
-              </div>
-              <div className="min-w-0">
-                <p className="font-medium text-sm">Send Message</p>
-                <p className="text-xs text-muted-foreground">Direct or bulk message</p>
-              </div>
-              <ArrowRight className="h-4 w-4 text-muted-foreground/0 group-hover:text-muted-foreground ml-auto shrink-0 transition-colors" />
-            </button>
-
-            <button
-              onClick={() => onNavigate("groups")}
-              className="group flex items-center gap-4 p-4 rounded-xl border bg-card hover:bg-muted/50 transition-colors text-left"
-            >
-              <div className="h-10 w-10 rounded-lg bg-blue-500/10 flex items-center justify-center shrink-0 group-hover:bg-blue-500/20 transition-colors">
-                <UserPlus className="h-5 w-5 text-blue-600" />
-              </div>
-              <div className="min-w-0">
-                <p className="font-medium text-sm">Create Group</p>
-                <p className="text-xs text-muted-foreground">Organize recipients</p>
-              </div>
-              <ArrowRight className="h-4 w-4 text-muted-foreground/0 group-hover:text-muted-foreground ml-auto shrink-0 transition-colors" />
-            </button>
+            {[
+              { id: "contacts", icon: Users, title: "Manage Contacts", desc: "Add or import contacts", color: "text-primary", bgColor: "bg-primary/10", hoverBg: "group-hover:bg-primary/15" },
+              { id: "messages", icon: Send, title: "Send Message", desc: "Direct or bulk message", color: "text-emerald-600 dark:text-emerald-400", bgColor: "bg-emerald-500/10", hoverBg: "group-hover:bg-emerald-500/15" },
+              { id: "groups", icon: UserPlus, title: "Create Group", desc: "Organize recipients", color: "text-blue-600 dark:text-blue-400", bgColor: "bg-blue-500/10", hoverBg: "group-hover:bg-blue-500/15" },
+            ].map((action) => (
+              <button
+                key={action.id}
+                onClick={() => onNavigate(action.id)}
+                className="group flex items-center gap-4 p-4 rounded-xl border bg-card hover:bg-accent/50 transition-all text-left hover-lift"
+              >
+                <div className={cn(
+                  "h-11 w-11 rounded-xl flex items-center justify-center shrink-0 transition-colors",
+                  action.bgColor, action.hoverBg
+                )}>
+                  <action.icon className={cn("h-5 w-5", action.color)} />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="font-medium text-sm">{action.title}</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">{action.desc}</p>
+                </div>
+                <ArrowRight className="h-4 w-4 text-muted-foreground/0 group-hover:text-muted-foreground group-hover:translate-x-0.5 ml-auto shrink-0 transition-all" />
+              </button>
+            ))}
           </div>
         </div>
 
         {/* Last Activity */}
         {stats?.lastSentAt && (
-          <div className="flex items-center gap-2 text-xs text-muted-foreground bg-card border rounded-lg px-4 py-3">
-            <Activity className="h-3.5 w-3.5" />
-            <span>Last message sent: {new Date(stats.lastSentAt).toLocaleString()}</span>
+          <div className="flex items-center gap-2.5 text-xs text-muted-foreground bg-card border rounded-xl px-4 py-3 animate-fade-up stagger-6">
+            <Activity className="h-3.5 w-3.5 text-primary" />
+            <span>Last message sent: <span className="font-medium text-foreground">{new Date(stats.lastSentAt).toLocaleString()}</span></span>
           </div>
         )}
       </div>

@@ -9,7 +9,9 @@ import {
   Search, 
   CheckCircle2, 
   XCircle, 
-  MessageSquare 
+  MessageSquare,
+  Clock,
+  TrendingUp,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -71,11 +73,10 @@ export function MessageHistory() {
         });
       }
     } catch (error) {
-       toast({
-          variant: "destructive",
-          title: "Error",
-          description: "Failed to clear history",
-        });
+      toast({
+        title: "Error",
+        description: "Failed to clear history",
+      });
     }
   };
 
@@ -92,6 +93,8 @@ export function MessageHistory() {
     return true;
   });
 
+  const successRate = stats.total > 0 ? Math.round((stats.sent / stats.total) * 100) : 0;
+
   const formatDate = (dateStr: string) => {
     const date = new Date(dateStr);
     const now = new Date();
@@ -107,15 +110,46 @@ export function MessageHistory() {
     return date.toLocaleDateString();
   };
 
+  const statCards = [
+    {
+      label: "Total Messages",
+      value: stats.total,
+      icon: MessageSquare,
+      className: "text-primary",
+      bgClassName: "bg-primary/10",
+    },
+    {
+      label: "Delivered",
+      value: stats.sent,
+      icon: CheckCircle2,
+      className: "text-emerald-600 dark:text-emerald-400",
+      bgClassName: "bg-emerald-500/10",
+    },
+    {
+      label: "Failed",
+      value: stats.failed,
+      icon: XCircle,
+      className: "text-red-600 dark:text-red-400",
+      bgClassName: "bg-red-500/10",
+    },
+    {
+      label: "Success Rate",
+      value: `${successRate}%`,
+      icon: TrendingUp,
+      className: successRate >= 80 ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400",
+      bgClassName: successRate >= 80 ? "bg-emerald-500/10" : "bg-amber-500/10",
+    },
+  ];
+
   return (
-    <div className="space-y-6 animate-in fade-in duration-500">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 animate-fade-up">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight bg-gradient-to-r from-primary to-primary/60 bg-clip-text text-transparent">
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
             Message History
           </h1>
-          <p className="text-muted-foreground mt-1">
-            Track your campaigns and view delivery status
+          <p className="text-sm text-muted-foreground mt-0.5">
+            Track deliveries and view campaign results
           </p>
         </div>
         {history.length > 0 && (
@@ -130,63 +164,43 @@ export function MessageHistory() {
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <Card className="border-border/50 shadow-sm bg-card/50 backdrop-blur-sm">
-          <CardContent className="pt-6 flex items-center gap-4">
-            <div className="h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center text-primary">
-              <MessageSquare className="h-6 w-6" />
-            </div>
-            <div>
-              <div className="text-2xl font-bold">{stats.total}</div>
-              <div className="text-sm text-muted-foreground">Total Messages</div>
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="border-border/50 shadow-sm bg-card/50 backdrop-blur-sm border-l-4 border-l-green-500">
-          <CardContent className="pt-6 flex items-center gap-4">
-            <div className="h-12 w-12 rounded-full bg-green-500/10 flex items-center justify-center text-green-600">
-              <CheckCircle2 className="h-6 w-6" />
-            </div>
-            <div>
-              <div className="text-2xl font-bold text-green-600">{stats.sent}</div>
-              <div className="text-sm text-muted-foreground">Sent Successfully</div>
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="border-border/50 shadow-sm bg-card/50 backdrop-blur-sm border-l-4 border-l-red-500">
-          <CardContent className="pt-6 flex items-center gap-4">
-            <div className="h-12 w-12 rounded-full bg-red-500/10 flex items-center justify-center text-red-600">
-              <XCircle className="h-6 w-6" />
-            </div>
-            <div>
-               <div className="text-2xl font-bold text-red-600">{stats.failed}</div>
-               <div className="text-sm text-muted-foreground">Failed Deliveries</div>
-            </div>
-          </CardContent>
-        </Card>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 animate-fade-up stagger-1">
+        {statCards.map((stat, i) => (
+          <Card key={stat.label} className={cn("border-border/50 animate-fade-up", `stagger-${i + 1}`)}>
+            <CardContent className="pt-5 pb-4 px-4 flex items-center gap-3">
+              <div className={cn("h-10 w-10 rounded-xl flex items-center justify-center shrink-0", stat.bgClassName)}>
+                <stat.icon className={cn("h-5 w-5", stat.className)} />
+              </div>
+              <div className="min-w-0">
+                <div className={cn("text-xl font-bold tabular-nums", stat.className)}>{stat.value}</div>
+                <div className="text-[11px] text-muted-foreground font-medium">{stat.label}</div>
+              </div>
+            </CardContent>
+          </Card>
+        ))}
       </div>
 
       {/* Filters */}
-      <div className="flex flex-col sm:flex-row gap-4">
+      <div className="flex flex-col sm:flex-row gap-3 animate-fade-up stagger-2">
         <div className="relative flex-1 max-w-md">
-           <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-           <Input
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input
             placeholder="Search by phone, name, or message..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-9 bg-background/50"
+            className="pl-9"
           />
         </div>
-        <div className="flex bg-muted p-1 rounded-lg self-start sm:self-auto">
+        <div className="flex bg-muted/50 p-1 rounded-xl self-start sm:self-auto border border-border/50">
           {(["all", "sent", "failed"] as const).map((s) => (
-             <button
+            <button
               key={s}
               onClick={() => setStatusFilter(s)}
               className={cn(
-                "px-3 py-1.5 text-sm font-medium rounded-md transition-all capitalize",
+                "px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-all duration-200 capitalize",
                 statusFilter === s
                   ? "bg-background text-foreground shadow-sm" 
-                  : "text-muted-foreground hover:text-foreground hover:bg-background/50"
+                  : "text-muted-foreground hover:text-foreground"
               )}
             >
               {s}
@@ -196,71 +210,84 @@ export function MessageHistory() {
       </div>
 
       {loading ? (
-        <div className="flex flex-col items-center justify-center py-12 text-muted-foreground gap-4">
-          <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
-          <p>Loading history...</p>
+        <div className="flex flex-col items-center justify-center py-16 text-muted-foreground gap-4">
+          <div className="h-10 w-10 animate-spin rounded-full border-4 border-primary/30 border-t-primary" />
+          <p className="text-sm">Loading history...</p>
         </div>
       ) : history.length === 0 ? (
-        <Card className="border-dashed bg-muted/30">
-          <CardContent className="py-16 flex flex-col items-center text-center gap-4">
-             <div className="h-16 w-16 rounded-full bg-primary/10 flex items-center justify-center">
-              <History className="h-8 w-8 text-primary" />
+        <Card className="border-dashed border-2 bg-muted/10 animate-fade-up stagger-3">
+          <CardContent className="py-20 flex flex-col items-center text-center gap-4">
+            <div className="h-16 w-16 rounded-2xl bg-primary/10 flex items-center justify-center">
+              <Clock className="h-8 w-8 text-primary" />
             </div>
-            <div className="max-w-md">
-              <h3 className="text-xl font-semibold mb-2">No message history</h3>
-              <p className="text-muted-foreground">
-                Your sent messages and campaign results will appear here. Start a new campaign to see data!
+            <div className="max-w-sm">
+              <h3 className="text-lg font-semibold mb-1.5">No message history</h3>
+              <p className="text-sm text-muted-foreground">
+                Your sent messages and campaign results will appear here once you start messaging.
               </p>
             </div>
           </CardContent>
         </Card>
       ) : filteredHistory.length === 0 ? (
-        <Card className="border-dashed bg-muted/10">
-          <CardContent className="py-12 text-center text-muted-foreground">
-            No messages match your search criteria. Try a different filter.
+        <Card className="border-dashed border-2 bg-muted/10 animate-fade-up">
+          <CardContent className="py-12 text-center">
+            <p className="text-sm text-muted-foreground">No messages match your search criteria.</p>
           </CardContent>
         </Card>
       ) : (
-        <Card className="overflow-hidden shadow-sm">
-          <CardHeader>
-            <CardTitle className="text-lg flex items-center gap-2">
-              <History className="h-5 w-5 text-primary" />
-              Recent Activity ({filteredHistory.length})
+        <Card className="overflow-hidden border-border/50 animate-fade-up stagger-3">
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base flex items-center gap-2">
+              <History className="h-4 w-4 text-primary" />
+              Recent Activity
+              <span className="text-xs font-normal text-muted-foreground bg-muted px-2 py-0.5 rounded-full">
+                {filteredHistory.length}
+              </span>
             </CardTitle>
           </CardHeader>
           <CardContent className="p-0">
-            <div className="divide-y">
-              {filteredHistory.map((item) => (
-                <div key={item.id} className="p-4 hover:bg-muted/50 transition-colors">
+            <div className="divide-y divide-border/50">
+              {filteredHistory.map((item, i) => (
+                <div
+                  key={item.id}
+                  className={cn(
+                    "px-5 py-3.5 hover:bg-muted/30 transition-colors",
+                    i === 0 && "border-t border-border/50"
+                  )}
+                >
                   <div className="flex items-start justify-between gap-4">
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2 mb-1">
+                      <div className="flex items-center gap-2 mb-1.5">
                         {item.status === "sent" ? (
-                           <CheckCircle2 className="h-4 w-4 text-green-600" />
+                          <div className="h-5 w-5 rounded-full bg-emerald-500/10 flex items-center justify-center shrink-0">
+                            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                          </div>
                         ) : (
-                           <XCircle className="h-4 w-4 text-red-600" />
+                          <div className="h-5 w-5 rounded-full bg-red-500/10 flex items-center justify-center shrink-0">
+                            <XCircle className="h-3.5 w-3.5 text-red-600 dark:text-red-400" />
+                          </div>
                         )}
-                        <span className="font-semibold text-sm">
+                        <span className="font-semibold text-sm truncate">
                           {item.contactName || item.phone}
                         </span>
                         {item.contactName && (
-                          <span className="text-xs text-muted-foreground font-mono">
+                          <span className="text-[11px] text-muted-foreground font-mono shrink-0">
                             {item.phone}
                           </span>
                         )}
                       </div>
-                      <p className="text-sm text-foreground/80 line-clamp-2 bg-muted/30 p-2 rounded-md border border-border/50">
+                      <p className="text-sm text-foreground/70 line-clamp-2 bg-muted/20 p-2.5 rounded-xl border border-border/30 ml-7">
                         {item.message}
                       </p>
                       {item.error && (
-                        <p className="text-xs text-red-600 mt-2 bg-red-50 dark:bg-red-900/20 p-1 px-2 rounded w-fit">
-                          Error: {item.error}
+                        <p className="text-[11px] text-red-600 dark:text-red-400 mt-1.5 ml-7 bg-red-500/8 dark:bg-red-500/15 px-2.5 py-1 rounded-lg w-fit font-medium">
+                          {item.error}
                         </p>
                       )}
                     </div>
-                    <div className="text-xs text-muted-foreground whitespace-nowrap bg-secondary px-2 py-1 rounded">
+                    <span className="text-[11px] text-muted-foreground whitespace-nowrap font-medium shrink-0 mt-0.5">
                       {formatDate(item.sentAt)}
-                    </div>
+                    </span>
                   </div>
                 </div>
               ))}

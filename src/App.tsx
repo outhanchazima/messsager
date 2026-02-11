@@ -113,8 +113,8 @@ export function App() {
           onNavigate={setCurrentView}
           connectionStatus={status.status}
         />
-        <main className="flex-1 min-w-0 h-full overflow-y-auto bg-muted/30">
-          <div className="h-full px-6 py-6 lg:px-10 lg:py-8">
+        <main className="flex-1 min-w-0 h-full overflow-y-auto bg-muted/20">
+          <div key={currentView} className="h-full px-5 py-5 sm:px-6 sm:py-6 lg:px-10 lg:py-8 animate-fade-up">
             {renderView()}
           </div>
         </main>
