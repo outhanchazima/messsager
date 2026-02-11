@@ -1,6 +1,7 @@
 import { serve } from "bun";
 import index from "./index.html";
 import { whatsappClient } from "./whatsapp/socket";
+import { dataStore, interpolateMessage } from "./store/dataStore";
 
 // Store SSE connections for real-time status updates
 const sseConnections = new Set<ReadableStreamDefaultController>();
@@ -109,6 +110,15 @@ const server = serve({
           }
 
           const result = await whatsappClient.sendMessage(phone, message);
+
+          // Record in history
+          dataStore.addToHistory({
+            phone,
+            message,
+            status: result.success ? "sent" : "failed",
+            error: result.error,
+          });
+
           return Response.json(result);
         } catch (error) {
           return Response.json(
@@ -148,6 +158,24 @@ const server = serve({
             message,
             delayMs,
           );
+
+          // Record all results in history
+          const contacts = whatsappClient.getContacts();
+          for (let i = 0; i < results.length; i++) {
+            const result = results[i];
+            const phone = phones[i];
+            if (result && phone) {
+              const contact = contacts.find((c) => c.phone === phone);
+              dataStore.addToHistory({
+                phone,
+                contactName: contact?.name,
+                message,
+                status: result.success ? "sent" : "failed",
+                error: result.error,
+              });
+            }
+          }
+
           const successCount = results.filter((r) => r.success).length;
 
           return Response.json({
@@ -263,14 +291,527 @@ const server = serve({
         const stats = whatsappClient.getStats();
         const status = whatsappClient.getStatus();
         const contacts = whatsappClient.getContacts();
+        const historyStats = dataStore.getHistoryStats();
+        const templates = dataStore.getTemplates();
+        const groups = dataStore.getGroups();
         return Response.json({
           success: true,
           stats: {
             ...stats,
             totalContacts: contacts.length,
             connectionStatus: status.status,
+            historyTotal: historyStats.total,
+            historySent: historyStats.sent,
+            historyFailed: historyStats.failed,
+            totalTemplates: templates.length,
+            totalGroups: groups.length,
           },
         });
+      },
+    },
+
+    // Message Templates API
+    "/api/templates": {
+      GET() {
+        const templates = dataStore.getTemplates();
+        return Response.json({ success: true, templates });
+      },
+      async POST(req) {
+        try {
+          const body = await req.json();
+          const { name, content } = body;
+
+          if (!name || !content) {
+            return Response.json(
+              { success: false, error: "Name and content are required" },
+              { status: 400 },
+            );
+          }
+
+          const template = dataStore.createTemplate(name, content);
+          return Response.json({ success: true, template });
+        } catch (error) {
+          return Response.json(
+            {
+              success: false,
+              error: error instanceof Error ? error.message : "Unknown error",
+            },
+            { status: 500 },
+          );
+        }
+      },
+      async PUT(req) {
+        try {
+          const body = await req.json();
+          const { id, name, content } = body;
+
+          if (!id) {
+            return Response.json(
+              { success: false, error: "Template ID is required" },
+              { status: 400 },
+            );
+          }
+
+          const template = dataStore.updateTemplate(id, { name, content });
+          if (!template) {
+            return Response.json(
+              { success: false, error: "Template not found" },
+              { status: 404 },
+            );
+          }
+
+          return Response.json({ success: true, template });
+        } catch (error) {
+          return Response.json(
+            {
+              success: false,
+              error: error instanceof Error ? error.message : "Unknown error",
+            },
+            { status: 500 },
+          );
+        }
+      },
+      async DELETE(req) {
+        try {
+          const body = await req.json();
+          const { id } = body;
+
+          if (!id) {
+            return Response.json(
+              { success: false, error: "Template ID is required" },
+              { status: 400 },
+            );
+          }
+
+          const deleted = dataStore.deleteTemplate(id);
+          return Response.json({ success: deleted });
+        } catch (error) {
+          return Response.json(
+            {
+              success: false,
+              error: error instanceof Error ? error.message : "Unknown error",
+            },
+            { status: 500 },
+          );
+        }
+      },
+    },
+
+    // Contact Groups API
+    "/api/groups": {
+      GET() {
+        const groups = dataStore.getGroups();
+        return Response.json({ success: true, groups });
+      },
+      async POST(req) {
+        try {
+          const body = await req.json();
+          const { name, color = "#3b82f6", contactIds = [] } = body;
+
+          if (!name) {
+            return Response.json(
+              { success: false, error: "Group name is required" },
+              { status: 400 },
+            );
+          }
+
+          const group = dataStore.createGroup(name, color, contactIds);
+          return Response.json({ success: true, group });
+        } catch (error) {
+          return Response.json(
+            {
+              success: false,
+              error: error instanceof Error ? error.message : "Unknown error",
+            },
+            { status: 500 },
+          );
+        }
+      },
+      async PUT(req) {
+        try {
+          const body = await req.json();
+          const { id, name, color, contactIds } = body;
+
+          if (!id) {
+            return Response.json(
+              { success: false, error: "Group ID is required" },
+              { status: 400 },
+            );
+          }
+
+          const group = dataStore.updateGroup(id, { name, color, contactIds });
+          if (!group) {
+            return Response.json(
+              { success: false, error: "Group not found" },
+              { status: 404 },
+            );
+          }
+
+          return Response.json({ success: true, group });
+        } catch (error) {
+          return Response.json(
+            {
+              success: false,
+              error: error instanceof Error ? error.message : "Unknown error",
+            },
+            { status: 500 },
+          );
+        }
+      },
+      async DELETE(req) {
+        try {
+          const body = await req.json();
+          const { id } = body;
+
+          if (!id) {
+            return Response.json(
+              { success: false, error: "Group ID is required" },
+              { status: 400 },
+            );
+          }
+
+          const deleted = dataStore.deleteGroup(id);
+          return Response.json({ success: deleted });
+        } catch (error) {
+          return Response.json(
+            {
+              success: false,
+              error: error instanceof Error ? error.message : "Unknown error",
+            },
+            { status: 500 },
+          );
+        }
+      },
+    },
+
+    // Group members management
+    "/api/groups/members": {
+      async POST(req) {
+        try {
+          const body = await req.json();
+          const { groupId, contactIds, action } = body;
+
+          if (!groupId || !contactIds || !action) {
+            return Response.json(
+              {
+                success: false,
+                error: "groupId, contactIds, and action are required",
+              },
+              { status: 400 },
+            );
+          }
+
+          let group;
+          if (action === "add") {
+            group = dataStore.addContactsToGroup(groupId, contactIds);
+          } else if (action === "remove") {
+            group = dataStore.removeContactsFromGroup(groupId, contactIds);
+          } else {
+            return Response.json(
+              { success: false, error: "Invalid action" },
+              { status: 400 },
+            );
+          }
+
+          if (!group) {
+            return Response.json(
+              { success: false, error: "Group not found" },
+              { status: 404 },
+            );
+          }
+
+          return Response.json({ success: true, group });
+        } catch (error) {
+          return Response.json(
+            {
+              success: false,
+              error: error instanceof Error ? error.message : "Unknown error",
+            },
+            { status: 500 },
+          );
+        }
+      },
+    },
+
+    // Message History API
+    "/api/history": {
+      GET(req) {
+        const url = new URL(req.url);
+        const limit = parseInt(url.searchParams.get("limit") || "100");
+        const offset = parseInt(url.searchParams.get("offset") || "0");
+        const history = dataStore.getHistory(limit, offset);
+        const stats = dataStore.getHistoryStats();
+        return Response.json({ success: true, history, stats });
+      },
+      async DELETE() {
+        dataStore.clearHistory();
+        return Response.json({ success: true });
+      },
+    },
+
+    // Send with template
+    "/api/whatsapp/send-template": {
+      async POST(req) {
+        try {
+          const body = await req.json();
+          const { templateId, phones, variables = {}, delayMs = 1000 } = body;
+
+          if (
+            !templateId ||
+            !phones ||
+            !Array.isArray(phones) ||
+            phones.length === 0
+          ) {
+            return Response.json(
+              {
+                success: false,
+                error: "templateId and phones array are required",
+              },
+              { status: 400 },
+            );
+          }
+
+          const template = dataStore.getTemplate(templateId);
+          if (!template) {
+            return Response.json(
+              { success: false, error: "Template not found" },
+              { status: 404 },
+            );
+          }
+
+          const results = [];
+          for (let i = 0; i < phones.length; i++) {
+            const phone = phones[i];
+            // Allow per-contact variables
+            const contactVars = variables[phone] || variables;
+            const message = interpolateMessage(template.content, contactVars);
+
+            const result = await whatsappClient.sendMessage(phone, message);
+            results.push(result);
+
+            // Add to history
+            dataStore.addToHistory({
+              phone,
+              message,
+              status: result.success ? "sent" : "failed",
+              error: result.error,
+            });
+
+            if (i < phones.length - 1) {
+              await new Promise((resolve) => setTimeout(resolve, delayMs));
+            }
+          }
+
+          const successCount = results.filter((r) => r.success).length;
+          return Response.json({
+            success: true,
+            total: phones.length,
+            sent: successCount,
+            failed: phones.length - successCount,
+            results,
+          });
+        } catch (error) {
+          return Response.json(
+            {
+              success: false,
+              error: error instanceof Error ? error.message : "Unknown error",
+            },
+            { status: 500 },
+          );
+        }
+      },
+    },
+
+    // Send to group
+    "/api/whatsapp/send-group": {
+      async POST(req) {
+        try {
+          const body = await req.json();
+          const { groupId, message, delayMs = 1000 } = body;
+
+          if (!groupId || !message) {
+            return Response.json(
+              { success: false, error: "groupId and message are required" },
+              { status: 400 },
+            );
+          }
+
+          const group = dataStore.getGroup(groupId);
+          if (!group) {
+            return Response.json(
+              { success: false, error: "Group not found" },
+              { status: 404 },
+            );
+          }
+
+          const contacts = whatsappClient.getContacts();
+          const phones = group.contactIds
+            .map((id) => contacts.find((c) => c.id === id)?.phone)
+            .filter(Boolean) as string[];
+
+          if (phones.length === 0) {
+            return Response.json(
+              { success: false, error: "No valid contacts in group" },
+              { status: 400 },
+            );
+          }
+
+          const results = [];
+          for (const phone of phones) {
+            const result = await whatsappClient.sendMessage(phone, message);
+            results.push(result);
+
+            // Add to history
+            const contact = contacts.find((c) => c.phone === phone);
+            dataStore.addToHistory({
+              phone,
+              contactName: contact?.name,
+              message,
+              status: result.success ? "sent" : "failed",
+              error: result.error,
+            });
+
+            if (results.length < phones.length) {
+              await new Promise((resolve) => setTimeout(resolve, delayMs));
+            }
+          }
+
+          const successCount = results.filter((r) => r.success).length;
+          return Response.json({
+            success: true,
+            total: phones.length,
+            sent: successCount,
+            failed: phones.length - successCount,
+            results,
+          });
+        } catch (error) {
+          return Response.json(
+            {
+              success: false,
+              error: error instanceof Error ? error.message : "Unknown error",
+            },
+            { status: 500 },
+          );
+        }
+      },
+    },
+
+    // Import contacts from CSV
+    "/api/contacts/import": {
+      async POST(req) {
+        try {
+          const body = await req.json();
+          const { contacts } = body;
+
+          if (!contacts || !Array.isArray(contacts)) {
+            return Response.json(
+              { success: false, error: "contacts array is required" },
+              { status: 400 },
+            );
+          }
+
+          const imported = [];
+          for (const { phone, name } of contacts) {
+            if (phone) {
+              const contact = await whatsappClient.addContact(
+                phone,
+                name || phone,
+              );
+              imported.push(contact);
+            }
+          }
+
+          return Response.json({
+            success: true,
+            imported: imported.length,
+            contacts: imported,
+          });
+        } catch (error) {
+          return Response.json(
+            {
+              success: false,
+              error: error instanceof Error ? error.message : "Unknown error",
+            },
+            { status: 500 },
+          );
+        }
+      },
+    },
+
+    // Export contacts as JSON
+    "/api/contacts/export": {
+      GET() {
+        const contacts = whatsappClient.getContacts();
+        return Response.json({ success: true, contacts });
+      },
+    },
+
+    // Scheduled Messages API
+    "/api/scheduled": {
+      GET() {
+        const scheduled = dataStore.getScheduledMessages();
+        return Response.json({ success: true, scheduled });
+      },
+      async POST(req) {
+        try {
+          const body = await req.json();
+          const { phones, message, scheduledFor } = body;
+
+          if (!phones || !message || !scheduledFor) {
+            return Response.json(
+              {
+                success: false,
+                error: "phones, message, and scheduledFor are required",
+              },
+              { status: 400 },
+            );
+          }
+
+          const scheduled = dataStore.scheduleMessage(
+            phones,
+            message,
+            scheduledFor,
+          );
+          return Response.json({ success: true, scheduled });
+        } catch (error) {
+          return Response.json(
+            {
+              success: false,
+              error: error instanceof Error ? error.message : "Unknown error",
+            },
+            { status: 500 },
+          );
+        }
+      },
+      async DELETE(req) {
+        try {
+          const body = await req.json();
+          const { id, cancel } = body;
+
+          if (!id) {
+            return Response.json(
+              { success: false, error: "Scheduled message ID is required" },
+              { status: 400 },
+            );
+          }
+
+          let success;
+          if (cancel) {
+            success = dataStore.cancelScheduledMessage(id);
+          } else {
+            success = dataStore.deleteScheduledMessage(id);
+          }
+
+          return Response.json({ success });
+        } catch (error) {
+          return Response.json(
+            {
+              success: false,
+              error: error instanceof Error ? error.message : "Unknown error",
+            },
+            { status: 500 },
+          );
+        }
       },
     },
   },
@@ -282,3 +823,45 @@ const server = serve({
 });
 
 console.log(`🚀 Server running at ${server.url}`);
+
+// Scheduled message processor - runs every 30 seconds
+setInterval(async () => {
+  const pendingMessages = dataStore
+    .getScheduledMessages()
+    .filter(
+      (m) =>
+        m.status === "pending" &&
+        new Date(m.scheduledFor).getTime() <= Date.now(),
+    );
+
+  for (const scheduled of pendingMessages) {
+    // Mark as processing
+    dataStore.updateScheduledMessageStatus(scheduled.id, "sent");
+
+    for (const phone of scheduled.phones) {
+      try {
+        const result = await whatsappClient.sendMessage(
+          phone,
+          scheduled.message,
+        );
+        dataStore.addToHistory({
+          phone,
+          message: scheduled.message,
+          status: result.success ? "sent" : "failed",
+          error: result.error,
+        });
+      } catch (error) {
+        dataStore.addToHistory({
+          phone,
+          message: scheduled.message,
+          status: "failed",
+          error: error instanceof Error ? error.message : "Unknown error",
+        });
+      }
+    }
+
+    console.log(
+      `📅 Processed scheduled message ${scheduled.id} to ${scheduled.phones.length} recipients`,
+    );
+  }
+}, 30000);

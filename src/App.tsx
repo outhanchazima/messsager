@@ -3,6 +3,9 @@ import { Sidebar } from "@/components/Sidebar";
 import { Dashboard } from "@/components/Dashboard";
 import { Contacts } from "@/components/Contacts";
 import { Messages } from "@/components/Messages";
+import { Templates } from "@/components/Templates";
+import { Groups } from "@/components/Groups";
+import { MessageHistory } from "@/components/History";
 import "./index.css";
 
 interface ConnectionStatus {
@@ -81,6 +84,12 @@ export function App() {
         return <Contacts isConnected={isConnected} />;
       case "messages":
         return <Messages isConnected={isConnected} />;
+      case "templates":
+        return <Templates />;
+      case "groups":
+        return <Groups />;
+      case "history":
+        return <MessageHistory />;
       case "dashboard":
       default:
         return (
