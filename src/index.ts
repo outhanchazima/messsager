@@ -11,25 +11,25 @@ const distDir = join(import.meta.dir, "..", "dist");
 async function serveStatic(req: Request): Promise<Response> {
   const url = new URL(req.url);
   let pathname = url.pathname;
-  
+
   // Default to index.html for root or non-file paths
   if (pathname === "/" || !pathname.includes(".")) {
     pathname = "/index.html";
   }
-  
+
   const filePath = join(distDir, pathname);
-  
+
   if (existsSync(filePath)) {
     const f = file(filePath);
     return new Response(f);
   }
-  
+
   // Fallback to index.html for SPA routing
   const indexPath = join(distDir, "index.html");
   if (existsSync(indexPath)) {
     return new Response(file(indexPath));
   }
-  
+
   return new Response("Not Found", { status: 404 });
 }
 
