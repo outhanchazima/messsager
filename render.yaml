@@ -10,7 +10,10 @@ services:
         value: production
       - key: PORT
         value: 3000
-    disk:
-      name: whatsapp-auth
-      mountPath: /app/auth_info_baileys
-      sizeGB: 1
+    # Note: Persistent disk requires paid plan ($7/mo Starter)
+    # Without it, WhatsApp auth resets on each deploy/restart
+    # Uncomment below for paid plans:
+    # disk:
+    #   name: whatsapp-auth
+    #   mountPath: /app/auth_info_baileys
+    #   sizeGB: 1
