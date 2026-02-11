@@ -1,7 +1,40 @@
-import { serve } from "bun";
-import index from "./index.html";
+import { serve, file } from "bun";
 import { whatsappClient } from "./whatsapp/socket";
 import { dataStore, interpolateMessage } from "./store/dataStore";
+import { join } from "path";
+import { existsSync } from "fs";
+
+const isProduction = process.env.NODE_ENV === "production";
+const distDir = join(import.meta.dir, "..", "dist");
+
+// Static file serving for production
+async function serveStatic(req: Request): Promise<Response> {
+  const url = new URL(req.url);
+  let pathname = url.pathname;
+  
+  // Default to index.html for root or non-file paths
+  if (pathname === "/" || !pathname.includes(".")) {
+    pathname = "/index.html";
+  }
+  
+  const filePath = join(distDir, pathname);
+  
+  if (existsSync(filePath)) {
+    const f = file(filePath);
+    return new Response(f);
+  }
+  
+  // Fallback to index.html for SPA routing
+  const indexPath = join(distDir, "index.html");
+  if (existsSync(indexPath)) {
+    return new Response(file(indexPath));
+  }
+  
+  return new Response("Not Found", { status: 404 });
+}
+
+// For development, use Bun's HTML import
+const devIndex = isProduction ? null : await import("./index.html");
 
 // Store SSE connections for real-time status updates
 const sseConnections = new Set<ReadableStreamDefaultController>();
@@ -22,8 +55,8 @@ whatsappClient.onStatusChange((status) => {
 const server = serve({
   port: Number(process.env.PORT) || 3000,
   routes: {
-    // Serve index.html for all unmatched routes
-    "/*": index,
+    // Serve static files - use dist in production, HTML import in dev
+    "/*": isProduction ? serveStatic : devIndex!.default,
 
     // WhatsApp Connection API
     "/api/whatsapp/connect": {
