@@ -132,6 +132,168 @@ const server = serve({
       },
     },
 
+    // Send media message (image, video, document)
+    "/api/whatsapp/send-media": {
+      async POST(req) {
+        try {
+          const formData = await req.formData();
+          const phone = formData.get("phone") as string;
+          const caption = formData.get("caption") as string | null;
+          const mediaType = formData.get("mediaType") as string;
+          const file = formData.get("file") as File | null;
+
+          if (!phone || !file || !mediaType) {
+            return Response.json(
+              {
+                success: false,
+                error: "phone, file, and mediaType are required",
+              },
+              { status: 400 },
+            );
+          }
+
+          const buffer = Buffer.from(await file.arrayBuffer());
+          const result = await whatsappClient.sendMediaMessage(
+            phone,
+            {
+              type: mediaType as "image" | "video" | "document",
+              data: buffer,
+              mimetype: file.type,
+              filename: file.name,
+            },
+            caption || undefined,
+          );
+
+          dataStore.addToHistory({
+            phone,
+            message: caption || `[${mediaType}: ${file.name}]`,
+            status: result.success ? "sent" : "failed",
+            error: result.error,
+          });
+
+          return Response.json(result);
+        } catch (error) {
+          return Response.json(
+            {
+              success: false,
+              error: error instanceof Error ? error.message : "Unknown error",
+            },
+            { status: 500 },
+          );
+        }
+      },
+    },
+
+    // Send bulk messages with optional media
+    "/api/whatsapp/send-bulk-media": {
+      async POST(req) {
+        try {
+          const formData = await req.formData();
+          const phonesRaw = formData.get("phones") as string;
+          const message = formData.get("message") as string;
+          const delayMs = parseInt(
+            (formData.get("delayMs") as string) || "1500",
+          );
+          const files = formData.getAll("files") as File[];
+          const fileTypes = formData.getAll("fileTypes") as string[];
+
+          if (!phonesRaw) {
+            return Response.json(
+              { success: false, error: "phones are required" },
+              { status: 400 },
+            );
+          }
+
+          const phones: string[] = JSON.parse(phonesRaw);
+          if (phones.length === 0) {
+            return Response.json(
+              { success: false, error: "At least one phone is required" },
+              { status: 400 },
+            );
+          }
+
+          const results = [];
+          const contacts = whatsappClient.getContacts();
+
+          for (let i = 0; i < phones.length; i++) {
+            const phone = phones[i]!;
+            const contact = contacts.find((c) => c.phone === phone);
+
+            // Send text message if provided
+            if (message && message.trim()) {
+              const textResult = await whatsappClient.sendMessage(
+                phone,
+                message,
+              );
+              results.push(textResult);
+              dataStore.addToHistory({
+                phone,
+                contactName: contact?.name,
+                message,
+                status: textResult.success ? "sent" : "failed",
+                error: textResult.error,
+              });
+            }
+
+            // Send each attached file
+            for (let f = 0; f < files.length; f++) {
+              const file = files[f];
+              if (!file) continue;
+              const mediaType = (fileTypes[f] || "document") as
+                | "image"
+                | "video"
+                | "document";
+              const buffer = Buffer.from(await file.arrayBuffer());
+
+              const mediaResult = await whatsappClient.sendMediaMessage(
+                phone,
+                {
+                  type: mediaType,
+                  data: buffer,
+                  mimetype: file.type,
+                  filename: file.name,
+                },
+                undefined,
+              );
+
+              if (!message || !message.trim()) {
+                results.push(mediaResult);
+              }
+
+              dataStore.addToHistory({
+                phone,
+                contactName: contact?.name,
+                message: `[${mediaType}: ${file.name}]`,
+                status: mediaResult.success ? "sent" : "failed",
+                error: mediaResult.error,
+              });
+            }
+
+            if (i < phones.length - 1) {
+              await new Promise((resolve) => setTimeout(resolve, delayMs));
+            }
+          }
+
+          const successCount = results.filter((r) => r.success).length;
+          return Response.json({
+            success: true,
+            total: phones.length,
+            sent: successCount,
+            failed: phones.length - successCount,
+            results,
+          });
+        } catch (error) {
+          return Response.json(
+            {
+              success: false,
+              error: error instanceof Error ? error.message : "Unknown error",
+            },
+            { status: 500 },
+          );
+        }
+      },
+    },
+
     // Send bulk messages
     "/api/whatsapp/send-bulk": {
       async POST(req) {

@@ -2,9 +2,9 @@ import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "./ui/card";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
-import { Textarea } from "./ui/textarea";
 import { Label } from "./ui/label";
 import { useToast } from "./ui/use-toast";
+import { MessageFormatter, type MediaAttachment } from "@/components/MessageFormatter";
 import { 
   FileText, 
   Plus, 
@@ -179,13 +179,13 @@ export function Templates() {
             </div>
             <div>
               <Label htmlFor="content">Message Content</Label>
-              <Textarea
-                id="content"
-                placeholder="Hello {{name}}! Thank you for joining us..."
+              <MessageFormatter
                 value={formData.content}
-                onChange={(e) => setFormData({ ...formData, content: e.target.value })}
-                rows={5}
-                className="bg-background/50 resize-y min-h-[120px]"
+                onChange={(content) => setFormData({ ...formData, content })}
+                disabled={saving}
+                attachments={[]}
+                onAttachmentsChange={() => {}}
+                placeholder="Hello {{name}}! Thank you for joining us... Use *bold*, _italic_, ~strikethrough~"
               />
               <div className="flex items-center gap-2 mt-2 text-xs text-muted-foreground">
                  <span className="font-semibold">Tip:</span> Use variables like <code className="bg-muted px-1 rounded">{"{{name}}"}</code> or <code className="bg-muted px-1 rounded">{"{{date}}"}</code> to personalize your messages.

@@ -250,6 +250,52 @@ class WhatsAppClient {
     }
   }
 
+  async sendMediaMessage(
+    phone: string,
+    media: {
+      type: "image" | "video" | "document";
+      data: Buffer;
+      mimetype: string;
+      filename?: string;
+    },
+    caption?: string,
+  ): Promise<SendMessageResult> {
+    if (!this.sock || !this.isConnected()) {
+      this.messageStats.totalFailed++;
+      return { success: false, jid: phone, error: "Not connected to WhatsApp" };
+    }
+
+    try {
+      const jid = this.formatPhoneNumber(phone);
+      let content: Record<string, unknown>;
+
+      if (media.type === "image") {
+        content = { image: media.data, mimetype: media.mimetype, caption };
+      } else if (media.type === "video") {
+        content = { video: media.data, mimetype: media.mimetype, caption };
+      } else {
+        content = {
+          document: media.data,
+          mimetype: media.mimetype,
+          fileName: media.filename || "file",
+          caption,
+        };
+      }
+
+      const result = await this.sock.sendMessage(jid, content as any);
+      this.messageStats.totalSent++;
+      this.messageStats.lastSentAt = new Date().toISOString();
+      return { success: true, jid, messageId: result?.key?.id ?? undefined };
+    } catch (error) {
+      this.messageStats.totalFailed++;
+      return {
+        success: false,
+        jid: phone,
+        error: error instanceof Error ? error.message : "Unknown error",
+      };
+    }
+  }
+
   async sendBulkMessages(
     phones: string[],
     message: string,

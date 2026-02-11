@@ -2,10 +2,10 @@ import { useEffect, useState, useMemo } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/components/ui/use-toast";
+import { MessageFormatter, type MediaAttachment } from "@/components/MessageFormatter";
 import { 
   UserPlus, 
   Trash2, 
@@ -14,7 +14,9 @@ import {
   CheckSquare, 
   XSquare,
   Users,
-  X
+  X,
+  Paperclip,
+  Send,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -55,6 +57,7 @@ export function Contacts({ isConnected }: ContactsProps) {
   const [showMessageModal, setShowMessageModal] = useState(false);
   const [newContact, setNewContact] = useState({ phone: "", name: "" });
   const [message, setMessage] = useState("");
+  const [attachments, setAttachments] = useState<MediaAttachment[]>([]);
   const [sending, setSending] = useState(false);
   const [sendResult, setSendResult] = useState<BulkResult | null>(null);
 
@@ -168,7 +171,7 @@ export function Contacts({ isConnected }: ContactsProps) {
   };
 
   const handleSendBulk = async () => {
-    if (selectedIds.size === 0 || !message.trim()) return;
+    if (selectedIds.size === 0 || (!message.trim() && attachments.length === 0)) return;
 
     setSending(true);
     setSendResult(null);
@@ -177,18 +180,42 @@ export function Contacts({ isConnected }: ContactsProps) {
     const phones = selectedContacts.map((c) => c.phone);
 
     try {
-      const res = await fetch("/api/whatsapp/send-bulk", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phones, message, delayMs: 1500 }),
-      });
-      const result = await res.json();
-      setSendResult(result);
-      if(result.success) {
+      if (attachments.length > 0) {
+        const formData = new FormData();
+        formData.append("phones", JSON.stringify(phones));
+        formData.append("message", message);
+        formData.append("delayMs", "1500");
+        for (const att of attachments) {
+          formData.append("files", att.file);
+          formData.append("fileTypes", att.type);
+        }
+        const res = await fetch("/api/whatsapp/send-bulk-media", {
+          method: "POST",
+          body: formData,
+        });
+        const result = await res.json();
+        setSendResult(result);
+        if (result.success) {
           toast({
             title: "Bulk Message Processed",
             description: `Sent: ${result.sent}, Failed: ${result.failed}`,
           });
+          setAttachments([]);
+        }
+      } else {
+        const res = await fetch("/api/whatsapp/send-bulk", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ phones, message, delayMs: 1500 }),
+        });
+        const result = await res.json();
+        setSendResult(result);
+        if (result.success) {
+          toast({
+            title: "Bulk Message Processed",
+            description: `Sent: ${result.sent}, Failed: ${result.failed}`,
+          });
+        }
       }
     } catch {
         toast({
@@ -433,17 +460,25 @@ export function Contacts({ isConnected }: ContactsProps) {
 
               {/* Message Input */}
               <div className="space-y-2">
-                <Label htmlFor="message">Message Content</Label>
-                <Textarea
-                  id="message"
-                  placeholder="Type your message here..."
+                <Label>Message Content</Label>
+                <MessageFormatter
                   value={message}
-                  onChange={(e) => setMessage(e.target.value)}
-                  className="min-h-[150px] resize-none"
+                  onChange={setMessage}
                   disabled={sending}
+                  attachments={attachments}
+                  onAttachmentsChange={setAttachments}
+                  placeholder="Type your message here... Use *bold*, _italic_, ~strikethrough~"
                 />
-                <p className="text-xs text-muted-foreground text-right">
-                  {message.length} characters
+                <p className="text-xs text-muted-foreground flex justify-between">
+                  <span>
+                    {attachments.length > 0 && (
+                      <span className="inline-flex items-center gap-1 text-primary">
+                        <Paperclip className="h-3 w-3" />
+                        {attachments.length} file(s) attached
+                      </span>
+                    )}
+                  </span>
+                  <span>{message.length} characters</span>
                 </p>
               </div>
 
@@ -495,6 +530,7 @@ export function Contacts({ isConnected }: ContactsProps) {
                   setShowMessageModal(false);
                   if (sendResult) {
                      setMessage("");
+                     setAttachments([]);
                      setSendResult(null);
                   }
                 }}
@@ -504,7 +540,7 @@ export function Contacts({ isConnected }: ContactsProps) {
               {!sendResult && (
                 <Button
                   onClick={handleSendBulk}
-                  disabled={sending || !message.trim() || selectedIds.size === 0}
+                  disabled={sending || (!message.trim() && attachments.length === 0) || selectedIds.size === 0}
                   className="w-32"
                 >
                   {sending ? (
