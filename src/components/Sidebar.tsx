@@ -1,4 +1,21 @@
-import { Button } from "@/components/ui/button";
+import { useState } from "react";
+import {
+  LayoutDashboard,
+  Users,
+  UsersRound,
+  FileText,
+  Send,
+  History,
+  MessageSquare,
+  PanelLeftClose,
+  PanelLeft,
+  Wifi,
+  WifiOff,
+  Loader,
+  QrCode,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 interface SidebarProps {
   currentView: string;
@@ -10,187 +27,176 @@ const navItems = [
   {
     id: "dashboard",
     label: "Dashboard",
-    icon: (
-      <svg
-        xmlns="http://www.w3.org/2000/svg"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth="2"
-        className="h-5 w-5"
-      >
-        <rect width="7" height="9" x="3" y="3" rx="1" />
-        <rect width="7" height="5" x="14" y="3" rx="1" />
-        <rect width="7" height="9" x="14" y="12" rx="1" />
-        <rect width="7" height="5" x="3" y="16" rx="1" />
-      </svg>
-    ),
+    icon: LayoutDashboard,
+    section: "overview",
   },
   {
     id: "contacts",
     label: "Contacts",
-    icon: (
-      <svg
-        xmlns="http://www.w3.org/2000/svg"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth="2"
-        className="h-5 w-5"
-      >
-        <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-        <circle cx="9" cy="7" r="4" />
-        <path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
-      </svg>
-    ),
+    icon: Users,
+    section: "manage",
   },
   {
     id: "groups",
     label: "Groups",
-    icon: (
-      <svg
-        xmlns="http://www.w3.org/2000/svg"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth="2"
-        className="h-5 w-5"
-      >
-        <path d="M18 21a8 8 0 0 0-16 0" />
-        <circle cx="10" cy="8" r="5" />
-        <path d="M22 20c0-3.37-2-6.5-4-8a5 5 0 0 0-.45-8.3" />
-      </svg>
-    ),
+    icon: UsersRound,
+    section: "manage",
   },
   {
     id: "templates",
     label: "Templates",
-    icon: (
-      <svg
-        xmlns="http://www.w3.org/2000/svg"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth="2"
-        className="h-5 w-5"
-      >
-        <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z" />
-        <polyline points="14 2 14 8 20 8" />
-        <line x1="16" x2="8" y1="13" y2="13" />
-        <line x1="16" x2="8" y1="17" y2="17" />
-        <line x1="10" x2="8" y1="9" y2="9" />
-      </svg>
-    ),
+    icon: FileText,
+    section: "manage",
   },
   {
     id: "messages",
     label: "Send Messages",
-    icon: (
-      <svg
-        xmlns="http://www.w3.org/2000/svg"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth="2"
-        className="h-5 w-5"
-      >
-        <path d="m22 2-7 20-4-9-9-4Z" />
-        <path d="M22 2 11 13" />
-      </svg>
-    ),
+    icon: Send,
+    section: "actions",
   },
   {
     id: "history",
     label: "History",
-    icon: (
-      <svg
-        xmlns="http://www.w3.org/2000/svg"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth="2"
-        className="h-5 w-5"
-      >
-        <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
-        <path d="M3 3v5h5" />
-        <path d="M12 7v5l4 2" />
-      </svg>
-    ),
+    icon: History,
+    section: "actions",
   },
 ];
 
+const sections = [
+  { key: "overview", label: "Overview" },
+  { key: "manage", label: "Manage" },
+  { key: "actions", label: "Actions" },
+];
+
 export function Sidebar({ currentView, onNavigate, connectionStatus }: SidebarProps) {
-  const statusColors: Record<string, string> = {
-    disconnected: "bg-gray-500",
-    connecting: "bg-yellow-500 animate-pulse",
-    connected: "bg-green-500",
-    qr: "bg-blue-500 animate-pulse",
-  };
+  const [collapsed, setCollapsed] = useState(false);
+
+  const statusConfig = {
+    disconnected: { color: "text-muted-foreground", icon: WifiOff, label: "Offline", dot: "bg-gray-400" },
+    connecting: { color: "text-yellow-500", icon: Loader, label: "Connecting", dot: "bg-yellow-400 animate-pulse" },
+    connected: { color: "text-emerald-500", icon: Wifi, label: "Connected", dot: "bg-emerald-500" },
+    qr: { color: "text-blue-500", icon: QrCode, label: "Scan QR", dot: "bg-blue-500 animate-pulse" },
+  } as const;
+
+  type StatusKey = keyof typeof statusConfig;
+  const key = (connectionStatus in statusConfig ? connectionStatus : "disconnected") as StatusKey;
+  const currentStatus = statusConfig[key];
+  const CurrentStatusIcon = currentStatus.icon;
 
   return (
-    <div className="flex h-screen w-64 flex-col border-r bg-card">
-      {/* Logo / Header */}
-      <div className="flex h-16 items-center gap-3 border-b px-6">
-        <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth="2"
-            className="h-6 w-6"
-          >
-            <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
-          </svg>
+    <aside
+      className={cn(
+        "flex h-full flex-col border-r bg-card transition-all duration-300 ease-in-out shrink-0 relative z-10",
+        collapsed ? "w-17" : "w-64"
+      )}
+    >
+      {/* Header */}
+      <div className={cn(
+        "flex items-center border-b h-16 shrink-0",
+        collapsed ? "justify-center px-2" : "px-5 gap-3"
+      )}>
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+          <MessageSquare className="h-5 w-5" />
         </div>
-        <div>
-          <h1 className="font-bold text-lg">WA Messenger</h1>
-          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <span className={`w-2 h-2 rounded-full ${statusColors[connectionStatus] || statusColors.disconnected}`} />
-            {connectionStatus === "connected" ? "Online" : connectionStatus === "qr" ? "Scan QR" : connectionStatus}
+        {!collapsed && (
+          <div className="flex flex-col min-w-0">
+            <span className="font-semibold text-sm truncate">Messenger</span>
+            <span className={cn("text-[11px] font-medium truncate", currentStatus.color)}>
+              {currentStatus.label}
+            </span>
           </div>
-        </div>
+        )}
       </div>
 
       {/* Navigation */}
-      <nav className="flex-1 space-y-1 p-4">
-        {navItems.map((item) => (
-          <Button
-            key={item.id}
-            variant={currentView === item.id ? "secondary" : "ghost"}
-            className={`w-full justify-start gap-3 ${
-              currentView === item.id ? "bg-secondary" : ""
-            }`}
-            onClick={() => onNavigate(item.id)}
-          >
-            {item.icon}
-            {item.label}
-          </Button>
-        ))}
+      <nav className="flex-1 overflow-y-auto overflow-x-hidden py-3">
+        {sections.map(({ key, label }) => {
+          const items = navItems.filter((item) => item.section === key);
+          if (items.length === 0) return null;
+
+          return (
+            <div key={key} className="mb-1">
+              {!collapsed && (
+                <div className="px-4 py-2">
+                  <span className="text-[11px] font-semibold text-muted-foreground/60 uppercase tracking-widest">
+                    {label}
+                  </span>
+                </div>
+              )}
+              {collapsed && <div className="my-1" />}
+              <div className={cn("space-y-0.5", collapsed ? "px-2" : "px-3")}>
+                {items.map((item) => {
+                  const Icon = item.icon;
+                  const isActive = currentView === item.id;
+
+                  return (
+                    <button
+                      key={item.id}
+                      onClick={() => onNavigate(item.id)}
+                      title={collapsed ? item.label : undefined}
+                      className={cn(
+                        "flex items-center gap-3 rounded-lg text-sm font-medium transition-colors relative w-full",
+                        collapsed ? "h-10 justify-center" : "h-9 px-3",
+                        isActive
+                          ? "bg-primary text-primary-foreground shadow-sm"
+                          : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                      )}
+                    >
+                      <Icon className={cn("h-4 w-4 shrink-0", isActive && "text-primary-foreground")} />
+                      {!collapsed && (
+                        <span className="truncate">{item.label}</span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })}
       </nav>
 
-      {/* Footer */}
-      <div className="border-t p-4">
-        <div className="rounded-lg bg-muted p-3">
-          <p className="text-xs text-muted-foreground">
-            <span className="font-medium text-foreground">Pro Tip:</span> Select multiple contacts from the Contacts page to send bulk messages quickly.
-          </p>
+      {/* Footer: Connection Status + Collapse Toggle */}
+      <div className="shrink-0 border-t">
+        {/* Connection status indicator */}
+        <div className={cn(
+          "flex items-center gap-3 border-b px-4 py-3",
+          collapsed && "justify-center px-2"
+        )}>
+          <div className="relative shrink-0">
+            <CurrentStatusIcon className={cn("h-4 w-4", currentStatus.color, connectionStatus === "connecting" && "animate-spin")} />
+          </div>
+          {!collapsed && (
+            <div className="flex items-center gap-2 min-w-0">
+              <span className={cn("h-2 w-2 rounded-full shrink-0", currentStatus.dot)} />
+              <span className="text-xs text-muted-foreground truncate">{currentStatus.label}</span>
+            </div>
+          )}
         </div>
+
+        {/* Theme toggle */}
+        <div className={cn("border-b", collapsed ? "px-2 py-2" : "px-3 py-2")}>
+          <ThemeToggle collapsed={collapsed} />
+        </div>
+
+        {/* Collapse toggle */}
+        <button
+          onClick={() => setCollapsed(!collapsed)}
+          className={cn(
+            "flex items-center gap-3 w-full text-sm text-muted-foreground hover:text-foreground hover:bg-muted transition-colors",
+            collapsed ? "justify-center px-2 py-3" : "px-4 py-3"
+          )}
+          title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+        >
+          {collapsed ? (
+            <PanelLeft className="h-4 w-4 shrink-0" />
+          ) : (
+            <>
+              <PanelLeftClose className="h-4 w-4 shrink-0" />
+              <span className="text-xs">Collapse</span>
+            </>
+          )}
+        </button>
       </div>
-    </div>
+    </aside>
   );
 }

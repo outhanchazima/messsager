@@ -6,6 +6,8 @@ import { Messages } from "@/components/Messages";
 import { Templates } from "@/components/Templates";
 import { Groups } from "@/components/Groups";
 import { MessageHistory } from "@/components/History";
+import { Toaster } from "@/components/ui/toaster";
+import { ThemeProvider } from "@/components/ThemeProvider";
 import "./index.css";
 
 interface ConnectionStatus {
@@ -104,18 +106,21 @@ export function App() {
   };
 
   return (
-    <div className="flex h-screen bg-background">
-      <Sidebar
-        currentView={currentView}
-        onNavigate={setCurrentView}
-        connectionStatus={status.status}
-      />
-      <main className="flex-1 overflow-y-auto">
-        <div className="container max-w-6xl mx-auto p-8">
-          {renderView()}
-        </div>
-      </main>
-    </div>
+    <ThemeProvider>
+      <div className="flex h-screen w-full bg-background overflow-hidden">
+        <Sidebar
+          currentView={currentView}
+          onNavigate={setCurrentView}
+          connectionStatus={status.status}
+        />
+        <main className="flex-1 min-w-0 h-full overflow-y-auto bg-muted/30">
+          <div className="h-full px-6 py-6 lg:px-10 lg:py-8">
+            {renderView()}
+          </div>
+        </main>
+        <Toaster />
+      </div>
+    </ThemeProvider>
   );
 }
 

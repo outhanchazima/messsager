@@ -1,9 +1,19 @@
 import { useState, useEffect } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "./ui/card";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { Textarea } from "./ui/textarea";
 import { Label } from "./ui/label";
+import { useToast } from "./ui/use-toast";
+import { 
+  FileText, 
+  Plus, 
+  Pencil, 
+  Trash2, 
+  Copy, 
+  LayoutTemplate
+} from "lucide-react";
+import { cn } from "@/lib/utils";
 
 interface MessageTemplate {
   id: string;
@@ -15,6 +25,7 @@ interface MessageTemplate {
 }
 
 export function Templates() {
+  const { toast } = useToast();
   const [templates, setTemplates] = useState<MessageTemplate[]>([]);
   const [loading, setLoading] = useState(true);
   const [editingTemplate, setEditingTemplate] = useState<MessageTemplate | null>(null);
@@ -62,16 +73,30 @@ export function Templates() {
         setShowForm(false);
         setEditingTemplate(null);
         setFormData({ name: "", content: "" });
+        toast({
+          title: editingTemplate ? "Template Updated" : "Template Created",
+          description: "Your message template has been saved successfully.",
+        });
+      } else {
+         toast({
+          variant: "destructive",
+          title: "Error",
+          description: data.error || "Failed to save template",
+        });
       }
     } catch (error) {
-      console.error("Failed to save template:", error);
+       toast({
+          variant: "destructive",
+          title: "Error",
+          description: "Failed to connect to server",
+        });
     } finally {
       setSaving(false);
     }
   };
 
-  const handleDelete = async (id: string) => {
-    if (!confirm("Are you sure you want to delete this template?")) return;
+  const handleDelete = async (id: string, name: string) => {
+    if (!confirm(`Delete template "${name}"?`)) return;
 
     try {
       const response = await fetch("/api/templates", {
@@ -83,9 +108,17 @@ export function Templates() {
       const data = await response.json();
       if (data.success) {
         fetchTemplates();
+        toast({
+          title: "Template Deleted",
+          description: "The template has been removed.",
+        });
       }
     } catch (error) {
-      console.error("Failed to delete template:", error);
+       toast({
+          variant: "destructive",
+          title: "Error",
+          description: "Failed to delete template",
+        });
     }
   };
 
@@ -101,22 +134,37 @@ export function Templates() {
     setShowForm(true);
   };
 
+  const copyToClipboard = (text: string) => {
+    navigator.clipboard.writeText(text);
+    toast({
+      title: "Copied",
+      description: "Template content copied to clipboard",
+    });
+  };
+
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
+    <div className="space-y-6 animate-in fade-in duration-500">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Message Templates</h1>
-          <p className="text-gray-500 mt-1">
-            Create reusable message templates with variables like {"{{name}}"}, {"{{date}}"}
+          <h1 className="text-3xl font-bold tracking-tight bg-gradient-to-r from-primary to-primary/60 bg-clip-text text-transparent">
+            Message Templates
+          </h1>
+          <p className="text-muted-foreground mt-1">
+            Create reusable messages with dynamic variables for personalization
           </p>
         </div>
-        <Button onClick={openCreate}>+ New Template</Button>
+        <Button onClick={openCreate} className="gap-2 shadow-lg shadow-primary/20">
+          <Plus className="h-4 w-4" /> New Template
+        </Button>
       </div>
 
       {showForm && (
-        <Card>
+        <Card className="border-border/50 bg-card/50 backdrop-blur-sm shadow-xl animate-in zoom-in-95 duration-200">
           <CardHeader>
             <CardTitle>{editingTemplate ? "Edit Template" : "Create Template"}</CardTitle>
+            <CardDescription>
+              Define your message content and available variables
+            </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div>
@@ -126,6 +174,7 @@ export function Templates() {
                 placeholder="e.g., Welcome Message"
                 value={formData.name}
                 onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                className="bg-background/50"
               />
             </div>
             <div>
@@ -136,15 +185,13 @@ export function Templates() {
                 value={formData.content}
                 onChange={(e) => setFormData({ ...formData, content: e.target.value })}
                 rows={5}
+                className="bg-background/50 resize-y min-h-[120px]"
               />
-              <p className="text-xs text-gray-500 mt-1">
-                Use {"{{variable}}"} syntax for personalization
-              </p>
+              <div className="flex items-center gap-2 mt-2 text-xs text-muted-foreground">
+                 <span className="font-semibold">Tip:</span> Use variables like <code className="bg-muted px-1 rounded">{"{{name}}"}</code> or <code className="bg-muted px-1 rounded">{"{{date}}"}</code> to personalize your messages.
+              </div>
             </div>
-            <div className="flex gap-2">
-              <Button onClick={handleSubmit} disabled={saving}>
-                {saving ? "Saving..." : editingTemplate ? "Update" : "Create"}
-              </Button>
+            <div className="flex gap-3 justify-end pt-2">
               <Button
                 variant="outline"
                 onClick={() => {
@@ -154,69 +201,108 @@ export function Templates() {
               >
                 Cancel
               </Button>
+              <Button onClick={handleSubmit} disabled={saving} className="min-w-[100px]">
+                {saving ? (
+                   <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary-foreground border-t-transparent" />
+                ) : (
+                   editingTemplate ? "Update" : "Create"
+                )}
+              </Button>
             </div>
           </CardContent>
         </Card>
       )}
 
       {loading ? (
-        <div className="text-center py-8 text-gray-500">Loading templates...</div>
+        <div className="flex flex-col items-center justify-center py-12 text-muted-foreground gap-4">
+          <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+          <p>Loading templates...</p>
+        </div>
       ) : templates.length === 0 ? (
-        <Card>
-          <CardContent className="py-12 text-center">
-            <div className="text-4xl mb-4">📝</div>
-            <h3 className="font-medium text-gray-900 mb-1">No templates yet</h3>
-            <p className="text-gray-500 text-sm mb-4">
-              Create templates to send personalized messages quickly
-            </p>
-            <Button onClick={openCreate}>Create Your First Template</Button>
+        <Card className="border-dashed bg-muted/30">
+          <CardContent className="py-16 flex flex-col items-center text-center gap-4">
+            <div className="h-16 w-16 rounded-full bg-primary/10 flex items-center justify-center">
+              <LayoutTemplate className="h-8 w-8 text-primary" />
+            </div>
+            <div className="max-w-md">
+              <h3 className="text-xl font-semibold mb-2">No templates yet</h3>
+              <p className="text-muted-foreground mb-6">
+                Templates save you time by letting you reuse common messages. create your first one to get started.
+              </p>
+              <Button onClick={openCreate} className="gap-2">
+                <Plus className="h-4 w-4" /> Create Your First Template
+              </Button>
+            </div>
           </CardContent>
         </Card>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {templates.map((template) => (
-            <Card key={template.id}>
-              <CardHeader className="pb-2">
+            <Card key={template.id} className="group hover:shadow-md transition-all flex flex-col border-muted h-full">
+              <CardHeader className="pb-3">
                 <div className="flex items-start justify-between">
-                  <CardTitle className="text-lg">{template.name}</CardTitle>
-                  <div className="flex gap-1">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => openEdit(template)}
+                  <div className="flex items-center gap-2">
+                    <div className="h-8 w-8 rounded bg-primary/10 flex items-center justify-center text-primary">
+                      <FileText className="h-4 w-4" />
+                    </div>
+                    <CardTitle className="text-lg line-clamp-1">{template.name}</CardTitle>
+                  </div>
+                  <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                     <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8 text-muted-foreground"
+                      onClick={() => copyToClipboard(template.content)}
+                      title="Copy content"
                     >
-                      Edit
+                      <Copy className="h-4 w-4" />
                     </Button>
                     <Button
-                      variant="outline"
-                      size="sm"
-                      className="text-red-600 hover:text-red-700"
-                      onClick={() => handleDelete(template.id)}
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                      onClick={() => openEdit(template)}
                     >
-                      Delete
+                      <Pencil className="h-4 w-4" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                      onClick={() => handleDelete(template.id, template.name)}
+                    >
+                      <Trash2 className="h-4 w-4" />
                     </Button>
                   </div>
                 </div>
               </CardHeader>
-              <CardContent>
-                <p className="text-sm text-gray-600 whitespace-pre-wrap line-clamp-3">
+              <CardContent className="flex-1 flex flex-col">
+                <div className="flex-1 bg-muted/30 p-3 rounded-md mb-3 text-sm text-foreground/80 whitespace-pre-wrap font-mono line-clamp-6 border">
                   {template.content}
-                </p>
-                {template.variables.length > 0 && (
-                  <div className="mt-3 flex flex-wrap gap-1">
-                    {template.variables.map((v) => (
-                      <span
-                        key={v}
-                        className="px-2 py-0.5 bg-blue-100 text-blue-700 rounded text-xs"
-                      >
-                        {v}
-                      </span>
-                    ))}
+                </div>
+                
+                <div className="flex items-center justify-between mt-auto pt-2 border-t border-border/50">
+                  <div className="flex flex-wrap gap-1.5">
+                    {template.variables.length > 0 ? (
+                      template.variables.slice(0, 3).map((v) => (
+                        <span
+                          key={v}
+                          className="px-1.5 py-0.5 bg-primary/10 text-primary rounded text-[10px] font-medium border border-primary/20"
+                        >
+                          {v}
+                        </span>
+                      ))
+                    ) : (
+                      <span className="text-xs text-muted-foreground italic">No variables</span>
+                    )}
+                    {template.variables.length > 3 && (
+                       <span className="text-[10px] text-muted-foreground self-center">+{template.variables.length - 3}</span>
+                    )}
                   </div>
-                )}
-                <p className="text-xs text-gray-400 mt-3">
-                  Updated {new Date(template.updatedAt).toLocaleDateString()}
-                </p>
+                  <span className="text-[10px] text-muted-foreground">
+                    {new Date(template.updatedAt).toLocaleDateString()}
+                  </span>
+                </div>
               </CardContent>
             </Card>
           ))}

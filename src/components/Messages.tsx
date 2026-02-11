@@ -4,6 +4,16 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
+import { useToast } from "@/components/ui/use-toast";
+import { 
+  Send, 
+  Search, 
+  AlertTriangle, 
+  CheckCircle2, 
+  XCircle, 
+  MessageSquare
+} from "lucide-react";
+import { cn } from "@/lib/utils";
 
 interface SendResult {
   success: boolean;
@@ -25,6 +35,7 @@ interface MessagesProps {
 }
 
 export function Messages({ isConnected }: MessagesProps) {
+  const { toast } = useToast();
   const [phones, setPhones] = useState("");
   const [message, setMessage] = useState("");
   const [sending, setSending] = useState(false);
@@ -52,7 +63,19 @@ export function Messages({ isConnected }: MessagesProps) {
       });
       const data = await res.json();
       setResult(data);
-    } catch {}
+      if (data.success) {
+          toast({
+            title: "Bulk Send Complete",
+            description: `Sent: ${data.sent}, Failed: ${data.failed}`,
+          });
+      }
+    } catch {
+       toast({
+          variant: "destructive",
+          title: "Error",
+          description: "Failed to send messages",
+        });
+    }
 
     setSending(false);
   };
@@ -71,40 +94,47 @@ export function Messages({ isConnected }: MessagesProps) {
       });
       const data = await res.json();
       setExists(data.exists);
-    } catch {}
+      if (data.exists) {
+          toast({
+            title: "Number Verified",
+            description: "This number is registered on WhatsApp.",
+          });
+      } else {
+          toast({
+             variant: "destructive",
+             title: "Number Not Found",
+             description: "This number is NOT registered on WhatsApp.",
+          });
+      }
+    } catch {
+       toast({
+          variant: "destructive",
+          title: "Error",
+          description: "Failed to verify number",
+        });
+    }
 
     setChecking(false);
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 animate-in fade-in duration-500">
       {/* Header */}
       <div>
-        <h1 className="text-3xl font-bold tracking-tight">Send Messages</h1>
-        <p className="text-muted-foreground">
-          Send WhatsApp messages to one or multiple phone numbers
+        <h1 className="text-3xl font-bold tracking-tight bg-gradient-to-r from-primary to-primary/60 bg-clip-text text-transparent">
+          Send Messages
+        </h1>
+        <p className="text-muted-foreground mt-1">
+          Compose and send direct messages to multiple recipients
         </p>
       </div>
 
       {!isConnected && (
-        <Card className="border-yellow-500 bg-yellow-50 dark:bg-yellow-950">
+        <Card className="border-yellow-500/50 bg-yellow-500/10 dark:bg-yellow-950/20 shadow-md">
           <CardContent className="pt-6">
-            <div className="flex items-center gap-3">
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="2"
-                className="h-5 w-5 text-yellow-600"
-              >
-                <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
-                <line x1="12" y1="9" x2="12" y2="13" />
-                <line x1="12" y1="17" x2="12.01" y2="17" />
-              </svg>
-              <p className="text-yellow-800 dark:text-yellow-200">
+            <div className="flex items-center gap-3 text-yellow-600 dark:text-yellow-500">
+              <AlertTriangle className="h-5 w-5" />
+              <p className="font-medium">
                 Please connect to WhatsApp first to send messages.
               </p>
             </div>
@@ -112,110 +142,72 @@ export function Messages({ isConnected }: MessagesProps) {
         </Card>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-6 lg:grid-cols-3">
         {/* Send Messages Card */}
-        <Card className="lg:col-span-2">
+        <Card className="lg:col-span-2 border-border/50 bg-card/50 backdrop-blur-sm shadow-sm">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="2"
-                className="h-5 w-5"
-              >
-                <path d="m22 2-7 20-4-9-9-4Z" />
-                <path d="M22 2 11 13" />
-              </svg>
+              <MessageSquare className="h-5 w-5 text-primary" />
               Compose Message
             </CardTitle>
             <CardDescription>
-              Enter phone numbers and compose your message below
+              Enter phone numbers and your message content below
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid gap-4 md:grid-cols-2">
+          <CardContent className="space-y-6">
+            <div className="space-y-4">
               <div className="space-y-2">
                 <Label htmlFor="phones">Phone Numbers</Label>
-                <Textarea
-                  id="phones"
-                  placeholder="Enter phone numbers (one per line or comma-separated)&#10;&#10;Examples:&#10;+1234567890&#10;0987654321, 1122334455"
-                  value={phones}
-                  onChange={(e) => setPhones(e.target.value)}
-                  disabled={!isConnected || sending}
-                  className="min-h-40 font-mono text-sm"
-                />
-                <p className="text-xs text-muted-foreground">
-                  Include country code. Separate multiple numbers with new lines or commas.
+                <div className="relative">
+                  <Textarea
+                    id="phones"
+                    placeholder="Enter numbers (custom formatted)...&#10;+1234567890&#10;9876543210"
+                    value={phones}
+                    onChange={(e) => setPhones(e.target.value)}
+                    disabled={!isConnected || sending}
+                    className="min-h-[120px] font-mono text-sm pl-10"
+                  />
+                  <div className="absolute left-3 top-3 text-muted-foreground">
+                    <span className="text-xs font-mono">1.</span>
+                  </div>
+                </div>
+                <p className="text-xs text-muted-foreground flex justify-between">
+                  <span>Separate with new lines or commas</span>
+                  <span>{phones.split(/[\n,]/).filter((p) => p.trim()).length} recipient(s)</span>
                 </p>
               </div>
+
               <div className="space-y-2">
-                <Label htmlFor="message">Message</Label>
+                <Label htmlFor="message">Message Content</Label>
                 <Textarea
                   id="message"
-                  placeholder="Type your message here...&#10;&#10;This message will be sent to all phone numbers listed."
+                  placeholder="Type your message here..."
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
                   disabled={!isConnected || sending}
-                  className="min-h-40"
+                  className="min-h-[120px]"
                 />
-                <p className="text-xs text-muted-foreground">
+                <p className="text-xs text-muted-foreground text-right">
                   {message.length} characters
                 </p>
               </div>
             </div>
 
-            <div className="flex items-center justify-between pt-2">
-              <p className="text-sm text-muted-foreground">
-                {phones.split(/[\n,]/).filter((p) => p.trim()).length} recipient(s)
-              </p>
+            <div className="flex justify-end pt-2">
               <Button
                 onClick={handleSend}
                 disabled={!isConnected || sending || !phones.trim() || !message.trim()}
                 size="lg"
+                className="w-full sm:w-auto shadow-lg shadow-primary/20"
               >
                 {sending ? (
                   <>
-                    <svg
-                      className="animate-spin -ml-1 mr-2 h-4 w-4"
-                      xmlns="http://www.w3.org/2000/svg"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                    >
-                      <circle
-                        className="opacity-25"
-                        cx="12"
-                        cy="12"
-                        r="10"
-                        stroke="currentColor"
-                        strokeWidth="4"
-                      />
-                      <path
-                        className="opacity-75"
-                        fill="currentColor"
-                        d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                      />
-                    </svg>
+                    <div className="h-4 w-4 mr-2 animate-spin rounded-full border-2 border-primary-foreground border-t-transparent" />
                     Sending...
                   </>
                 ) : (
                   <>
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth="2"
-                      className="h-4 w-4 mr-2"
-                    >
-                      <path d="m22 2-7 20-4-9-9-4Z" />
-                      <path d="M22 2 11 13" />
-                    </svg>
+                    <Send className="h-4 w-4 mr-2" />
                     Send Messages
                   </>
                 )}
@@ -224,151 +216,118 @@ export function Messages({ isConnected }: MessagesProps) {
 
             {/* Results */}
             {result && (
-              <Card className="mt-4 bg-muted/50">
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-lg">Delivery Results</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="grid grid-cols-3 gap-4 mb-4">
-                    <div className="text-center p-3 rounded-lg bg-background">
-                      <p className="text-2xl font-bold">{result.total}</p>
-                      <p className="text-xs text-muted-foreground">Total</p>
-                    </div>
-                    <div className="text-center p-3 rounded-lg bg-green-100 dark:bg-green-950">
-                      <p className="text-2xl font-bold text-green-600">{result.sent}</p>
-                      <p className="text-xs text-green-700 dark:text-green-400">Sent</p>
-                    </div>
-                    <div className="text-center p-3 rounded-lg bg-red-100 dark:bg-red-950">
-                      <p className="text-2xl font-bold text-red-600">{result.failed}</p>
-                      <p className="text-xs text-red-700 dark:text-red-400">Failed</p>
-                    </div>
+              <div className="space-y-3 animate-in slide-in-from-bottom-5">
+                <div className="flex items-center justify-between">
+                  <h4 className="font-semibold text-sm">Delivery Report</h4>
+                  <span className="text-xs bg-muted px-2 py-1 rounded-full">
+                    {new Date().toLocaleTimeString()}
+                  </span>
+                </div>
+                
+                <div className="grid grid-cols-3 gap-3">
+                  <div className="bg-background rounded-lg p-3 border text-center shadow-sm">
+                    <p className="text-xl font-bold">{result.total}</p>
+                    <p className="text-xs text-muted-foreground uppercase tracking-wider">Total</p>
                   </div>
-                  <div className="max-h-48 overflow-y-auto space-y-1">
-                    {result.results.map((r, i) => (
-                      <div
-                        key={i}
-                        className={`text-sm p-2 rounded flex items-center gap-2 ${
-                          r.success ? "bg-green-100 dark:bg-green-950" : "bg-red-100 dark:bg-red-950"
-                        }`}
-                      >
+                  <div className="bg-green-500/10 border border-green-500/20 rounded-lg p-3 text-center shadow-sm">
+                    <p className="text-xl font-bold text-green-600">{result.sent}</p>
+                    <p className="text-xs text-green-600/80 uppercase tracking-wider">Sent</p>
+                  </div>
+                  <div className="bg-red-500/10 border border-red-500/20 rounded-lg p-3 text-center shadow-sm">
+                    <p className="text-xl font-bold text-red-600">{result.failed}</p>
+                    <p className="text-xs text-red-600/80 uppercase tracking-wider">Failed</p>
+                  </div>
+                </div>
+
+                <div className="max-h-60 overflow-y-auto space-y-1 rounded-lg border bg-background/50 p-2">
+                  {result.results.map((r, i) => (
+                    <div
+                      key={i}
+                      className={cn(
+                        "text-sm p-2 rounded flex items-center justify-between border",
+                        r.success 
+                          ? "bg-green-50/50 border-green-100 text-green-900 dark:bg-green-900/20 dark:text-green-300 dark:border-green-900/50" 
+                          : "bg-red-50/50 border-red-100 text-red-900 dark:bg-red-900/20 dark:text-red-300 dark:border-red-900/50"
+                      )}
+                    >
+                      <div className="flex items-center gap-2">
                         {r.success ? (
-                          <svg
-                            xmlns="http://www.w3.org/2000/svg"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth="2"
-                            className="h-4 w-4 text-green-600"
-                          >
-                            <polyline points="20 6 9 17 4 12" />
-                          </svg>
+                          <CheckCircle2 className="h-4 w-4 text-green-600" />
                         ) : (
-                          <svg
-                            xmlns="http://www.w3.org/2000/svg"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth="2"
-                            className="h-4 w-4 text-red-600"
-                          >
-                            <circle cx="12" cy="12" r="10" />
-                            <path d="m15 9-6 6M9 9l6 6" />
-                          </svg>
+                          <XCircle className="h-4 w-4 text-red-600" />
                         )}
-                        <span className="font-mono text-xs">
+                        <span className="font-mono text-xs font-semibold">
                           {r.jid.replace("@s.whatsapp.net", "")}
                         </span>
-                        {!r.success && (
-                          <span className="text-xs text-red-600 ml-auto">{r.error}</span>
-                        )}
                       </div>
-                    ))}
-                  </div>
-                </CardContent>
-              </Card>
+                      {!r.success && <span className="text-xs opacity-80">{r.error}</span>}
+                    </div>
+                  ))}
+                </div>
+              </div>
             )}
           </CardContent>
         </Card>
 
         {/* Check Number Card */}
-        <Card className="lg:col-span-2">
+        <Card className="lg:col-span-1 border-border/50 bg-card/50 backdrop-blur-sm shadow-sm h-fit">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="2"
-                className="h-5 w-5"
-              >
-                <circle cx="11" cy="11" r="8" />
-                <path d="m21 21-4.3-4.3" />
-              </svg>
+            <CardTitle className="flex items-center gap-2 text-lg">
+              <Search className="h-5 w-5 text-primary" />
               Verify Number
             </CardTitle>
             <CardDescription>
-              Check if a phone number is registered on WhatsApp
+              Check registration status
             </CardDescription>
           </CardHeader>
-          <CardContent>
-            <div className="flex gap-3">
-              <Input
-                placeholder="Enter phone number with country code..."
+          <CardContent className="space-y-4">
+            <div className="space-y-2">
+               <Label>Phone Number</Label>
+               <Input
+                placeholder="e.g. 1234567890"
                 value={checkPhone}
                 onChange={(e) => setCheckPhone(e.target.value)}
                 disabled={!isConnected || checking}
-                className="max-w-sm"
               />
-              <Button onClick={handleCheck} disabled={!isConnected || checking || !checkPhone.trim()}>
-                {checking ? "Checking..." : "Verify"}
-              </Button>
             </div>
+            
+            <Button 
+              onClick={handleCheck} 
+              disabled={!isConnected || checking || !checkPhone.trim()} 
+              variant="outline"
+              className="w-full"
+            >
+              {checking ? (
+                 <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+              ) : (
+                 "Check Status"
+              )}
+            </Button>
+
             {exists !== null && (
               <div
-                className={`mt-4 p-4 rounded-lg flex items-center gap-3 ${
-                  exists ? "bg-green-100 dark:bg-green-950" : "bg-red-100 dark:bg-red-950"
-                }`}
+                className={cn(
+                  "p-4 rounded-lg flex flex-col items-center gap-2 text-center animate-in zoom-in-95",
+                  exists 
+                    ? "bg-green-100/50 border border-green-200 text-green-800" 
+                    : "bg-red-100/50 border border-red-200 text-red-800"
+                )}
               >
                 {exists ? (
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth="2"
-                    className="h-5 w-5 text-green-600"
-                  >
-                    <polyline points="20 6 9 17 4 12" />
-                  </svg>
+                  <>
+                    <div className="h-10 w-10 rounded-full bg-green-100 flex items-center justify-center mb-1">
+                      <CheckCircle2 className="h-6 w-6 text-green-600" />
+                    </div>
+                    <p className="font-semibold text-sm">Valid WhatsApp Number</p>
+                  </>
                 ) : (
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth="2"
-                    className="h-5 w-5 text-red-600"
-                  >
-                    <circle cx="12" cy="12" r="10" />
-                    <path d="m15 9-6 6M9 9l6 6" />
-                  </svg>
+                  <>
+                    <div className="h-10 w-10 rounded-full bg-red-100 flex items-center justify-center mb-1">
+                      <XCircle className="h-6 w-6 text-red-600" />
+                    </div>
+                    <p className="font-semibold text-sm">Not Registered</p>
+                  </>
                 )}
-                <span className={exists ? "text-green-700 dark:text-green-300" : "text-red-700 dark:text-red-300"}>
-                  {exists
-                    ? "This number is registered on WhatsApp"
-                    : "This number is not registered on WhatsApp"}
-                </span>
               </div>
             )}
           </CardContent>
